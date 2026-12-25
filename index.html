@@ -1,0 +1,2249 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f2942" />
+  <title>نظام إدارة فواتير وعدادات المياه</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --navy: #0f2942;
+      --water: #0284c7;
+      --bg: #f1f5f9;
+    }
+    html, body {
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      background: var(--bg);
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .nav-item.active {
+      background: linear-gradient(135deg, #0284c7, #0369a1);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.28);
+    }
+    .mobile-nav-item.active {
+      color: #0284c7;
+      font-weight: 700;
+    }
+    .card {
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid #e2e8f0;
+      border-radius: 1rem;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      backdrop-filter: blur(4px);
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+
+    /* Print styling */
+    @media print {
+      body { background: #fff !important; }
+      .no-print { display: none !important; }
+      #printArea { display: block !important; width: 100% !important; }
+      .invoice-sheet {
+        box-shadow: none !important;
+        border: 1.5px solid #0f2942 !important;
+        page-break-inside: avoid;
+        margin-bottom: 14px;
+        width: 100% !important;
+        max-width: 100% !important;
+      }
+      .fit-page { width: 100% !important; max-width: 100% !important; }
+    }
+    #printArea { display: none; }
+  </style>
+  <style id="dynamicPrintPageStyle">
+    @page { size: A4 portrait; margin: 10mm; }
+  </style>
+  <meta name="description" content="تطبيق متكامل لإدارة عدادات وفواتير المياه والوايتات وتصدير التقارير بصيغ PDF وWord وExcel وصور، مع إشعارات المتأخرين عبر واتساب وتلجرام وSMS. فكرة وتصميم محمد سعيد سيف الحميدي." />
+  <meta name="author" content="محمد سعيد سيف الحميدي" />
+  <meta property="og:title" content="نظام إدارة فواتير وعدادات المياه" />
+  <meta property="og:description" content="تطبيق شامل لإدارة فواتير المياه والعدادات والوايتات والتقارير والطباعة والمشاركة." />
+  <meta property="og:type" content="website" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="فواتير المياه" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+</head>
+<body class="min-h-screen flex flex-col md:flex-row">
+
+  <!-- Toast -->
+  <div id="toast" class="no-print fixed top-4 left-1/2 -translate-x-1/2 z-[100] hidden transition-all duration-300">
+    <div id="toastInner" class="px-4 py-2.5 rounded-xl shadow-xl text-sm font-semibold flex items-center gap-2 bg-slate-900 text-white"></div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirmModal" class="no-print fixed inset-0 z-[90] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+      <h3 id="confirmTitle" class="text-lg font-bold text-slate-900 mb-2">تأكيد الإجراء</h3>
+      <p id="confirmMessage" class="text-sm text-slate-600 mb-5 leading-relaxed"></p>
+      <div class="flex items-center justify-end gap-2">
+        <button id="confirmCancelBtn" class="px-4 py-2 rounded-xl text-sm font-semibold border border-slate-300 text-slate-700 hover:bg-slate-50">إلغاء</button>
+        <button id="confirmOkBtn" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 text-white hover:bg-rose-700">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Image Lightbox Modal -->
+  <div id="lightboxModal" class="no-print fixed inset-0 z-[95] hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+    <div class="relative max-w-3xl w-full bg-white rounded-2xl overflow-hidden shadow-2xl">
+      <div class="flex items-center justify-between px-4 py-2.5 bg-slate-900 text-white text-xs">
+        <span id="lightboxCaption" class="font-semibold truncate"></span>
+        <button id="closeLightboxBtn" class="p-1 rounded-lg hover:bg-white/10"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-3 bg-slate-100 flex items-center justify-center max-h-[75vh] overflow-auto">
+        <img id="lightboxImg" src="" alt="" class="max-w-full max-h-[70vh] rounded-lg object-contain" />
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= LOGIN / SIGNUP OVERLAY ================= -->
+  <div id="authScreen" class="no-print fixed inset-0 z-[80] flex items-center justify-center bg-gradient-to-br from-[#0f2942] via-[#133b5c] to-[#0284c7] p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-white/20 my-auto">
+      <div class="bg-[#0f2942] text-white p-6 text-center">
+        <div id="authLogoWrap" class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-sky-400 to-cyan-600 flex items-center justify-center shadow-lg mb-3 overflow-hidden">
+          <i data-lucide="droplets" class="w-9 h-9 text-white"></i>
+        </div>
+        <h1 class="text-xl font-extrabold">نظام إدارة فواتير المياه</h1>
+        <p class="text-xs text-sky-200 mt-1">سجّل دخولك لمتابعة العدادات والفواتير والتقارير</p>
+      </div>
+
+      <div class="p-5 sm:p-6 space-y-4">
+        <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl text-xs font-bold">
+          <button id="authTabLogin" class="py-2 rounded-lg bg-white text-sky-700 shadow-sm">تسجيل الدخول</button>
+          <button id="authTabSignup" class="py-2 rounded-lg text-slate-600">إنشاء حساب جديد</button>
+        </div>
+
+        <!-- Login Form -->
+        <div id="loginFormWrap" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">البريد الإلكتروني أو رقم الهاتف</label>
+            <input id="loginIdentifier" type="text" placeholder="مثال: name@email.com أو 777123456" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">كلمة المرور</label>
+            <input id="loginPassword" type="password" placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+          <button id="doLoginBtn" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold transition shadow-md">دخول إلى التطبيق</button>
+
+          <div class="relative flex py-1.5 items-center">
+            <div class="flex-grow border-t border-slate-200"></div>
+            <span class="flex-shrink mx-3 text-[11px] text-slate-400 font-semibold">أو الدخول بواسطة</span>
+            <div class="flex-grow border-t border-slate-200"></div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 text-xs font-semibold">
+            <button data-provider="Google" class="social-auth-btn flex items-center justify-center gap-2 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700">
+              <span class="w-4 h-4 rounded-full bg-rose-500 text-white flex items-center justify-center text-[10px] font-bold">G</span>
+              Google
+            </button>
+            <button data-provider="Facebook" class="social-auth-btn flex items-center justify-center gap-2 py-2.5 rounded-xl border border-slate-200 hover:bg-blue-50 text-blue-700">
+              <span class="w-4 h-4 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px] font-bold">f</span>
+              Facebook
+            </button>
+            <button data-provider="Instagram" class="social-auth-btn flex items-center justify-center gap-2 py-2.5 rounded-xl border border-slate-200 hover:bg-pink-50 text-pink-700">
+              <span class="w-4 h-4 rounded-full bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 text-white flex items-center justify-center text-[10px] font-bold">In</span>
+              Instagram
+            </button>
+            <button data-provider="Outlook" class="social-auth-btn flex items-center justify-center gap-2 py-2.5 rounded-xl border border-slate-200 hover:bg-sky-50 text-sky-700">
+              <span class="w-4 h-4 rounded-full bg-sky-600 text-white flex items-center justify-center text-[10px] font-bold">O</span>
+              Outlook
+            </button>
+          </div>
+          <p class="text-[10px] text-center text-slate-400 leading-relaxed">الدخول السريع يعمل محلياً داخل المتصفح لحفظ جلستك دون الحاجة لخادم خارجي.</p>
+        </div>
+
+        <!-- Signup Form -->
+        <div id="signupFormWrap" class="hidden space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">الاسم الكامل</label>
+            <input id="signupName" type="text" placeholder="مثال: محمد سعيد سيف الحميدي" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">البريد الإلكتروني</label>
+            <input id="signupEmail" type="email" placeholder="example@mail.com" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-sky-500" dir="ltr" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">رقم الهاتف</label>
+            <input id="signupPhone" type="tel" placeholder="+967 777123456" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-sky-500" dir="ltr" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">كلمة المرور</label>
+            <input id="signupPassword" type="password" placeholder="اختر كلمة مرور (4 أحرف على الأقل)" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+          <button id="doSignupBtn" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold transition shadow-md">إنشاء الحساب والدخول</button>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 text-center text-[11px] text-slate-500">
+          جميع الحقوق محفوظة © 2026<br />
+          <strong class="text-[#0f2942]">فكرة وتصميم: محمد سعيد سيف الحميدي</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= TENANT PROFILE MODAL (Full Fields) ================= -->
+  <div id="tenantModal" class="no-print fixed inset-0 z-[85] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-200 my-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="tenantModalTitle" class="text-lg font-bold text-slate-900">بيانات الساكن والشقة</h3>
+        <button id="closeTenantModal" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div class="sm:col-span-2">
+          <label class="block font-semibold text-slate-600 mb-1">اسم الساكن الكامل *</label>
+          <input id="tmName" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 outline-none" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">رقم الشقة *</label>
+          <input id="tmApt" type="number" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 outline-none" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">الطابق</label>
+          <input id="tmFloor" type="text" placeholder="مثال: الدور الأول" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 outline-none" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">تاريخ السكن</label>
+          <input id="tmMoveIn" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 outline-none" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">رقم عداد الماء</label>
+          <input id="tmMeter" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 outline-none" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">مفتاح الدولة</label>
+          <input id="tmCountryCode" type="text" value="+967" placeholder="+967" dir="ltr" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 outline-none" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">رقم الهاتف (لرسائل SMS)</label>
+          <input id="tmSms" type="tel" placeholder="777123456" dir="ltr" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 outline-none" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">رقم الواتساب</label>
+          <input id="tmWhatsapp" type="tel" placeholder="777123456" dir="ltr" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 outline-none" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">رقم / معرف التلجرام</label>
+          <input id="tmTelegram" type="text" placeholder="@username أو رقم" dir="ltr" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 outline-none" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block font-semibold text-slate-600 mb-1">حساب فيسبوك / رابط ماسنجر</label>
+          <input id="tmFacebook" type="text" placeholder="مثال: https://m.me/username" dir="ltr" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 outline-none" />
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 mt-5">
+        <button id="cancelTenantBtn" class="px-4 py-2 rounded-xl text-sm font-semibold border border-slate-300 text-slate-700 hover:bg-slate-50">إلغاء</button>
+        <button id="saveTenantBtn" class="px-4 py-2 rounded-xl text-sm font-semibold bg-sky-600 text-white hover:bg-sky-700">حفظ البيانات</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= METER PHOTO / VIDEO READER MODAL ================= -->
+  <div id="mediaReaderModal" class="no-print fixed inset-0 z-[85] hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 my-auto space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+            <i data-lucide="camera" class="w-5 h-5 text-sky-600"></i>
+            قراءة عداد الماء من صورة أو فيديو
+          </h3>
+          <p class="text-[11px] text-slate-500">ارفع صورة العداد أو فيديو نهاية الشهر والتقط الإطار ثم رحّل القراءة إلى الفاتورة</p>
+        </div>
+        <button id="closeMediaReaderBtn" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">الشقة المستهدفة</label>
+          <select id="mrAptSelect" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold outline-none"></select>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">الشهر المستحق</label>
+          <select id="mrMonthSelect" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold outline-none"></select>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">تاريخ التصوير</label>
+          <input id="mrCaptureDate" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-300 outline-none" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <label class="flex items-center justify-center gap-2 p-3 rounded-xl border-2 border-dashed border-sky-300 bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-bold cursor-pointer transition">
+          <i data-lucide="image" class="w-4 h-4"></i>
+          رفع صورة العداد
+          <input id="mrImageInput" type="file" accept="image/*" class="hidden" />
+        </label>
+        <label class="flex items-center justify-center gap-2 p-3 rounded-xl border-2 border-dashed border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-bold cursor-pointer transition">
+          <i data-lucide="video" class="w-4 h-4"></i>
+          رفع فيديو العدادات
+          <input id="mrVideoInput" type="file" accept="video/*" class="hidden" />
+        </label>
+      </div>
+
+      <!-- Video Preview -->
+      <div id="mrVideoWrap" class="hidden space-y-2 bg-slate-900 p-3 rounded-xl">
+        <video id="mrVideoPlayer" controls class="w-full max-h-64 rounded-lg bg-black"></video>
+        <div class="flex items-center justify-between gap-2 text-xs text-slate-200">
+          <span>أوقف الفيديو عند قراءة العداد المطلوبة ثم اضغط التقاط</span>
+          <button id="mrCaptureFrameBtn" class="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-white font-bold flex items-center gap-1.5">
+            <i data-lucide="scan-line" class="w-3.5 h-3.5"></i>
+            التقاط إطار
+          </button>
+        </div>
+      </div>
+
+      <!-- Captured Image Canvas Preview -->
+      <div id="mrPreviewWrap" class="hidden space-y-2">
+        <div class="bg-slate-100 p-2 rounded-xl border border-slate-200 flex items-center justify-center">
+          <canvas id="mrCanvas" class="max-w-full max-h-60 rounded-lg"></canvas>
+        </div>
+      </div>
+
+      <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2 text-xs">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-amber-900">تأكيد رقم القراءة الحالية وترحيلها للفاتورة:</span>
+          <span id="mrPrevReadingHint" class="text-amber-700 font-semibold"></span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="mrDetectedValue" type="number" min="0" placeholder="أدخل أو أكد الرقم الظاهر على العداد" class="flex-1 min-w-[160px] px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm font-extrabold tabular-nums outline-none focus:ring-2 focus:ring-sky-500" />
+          <input id="mrNoteInput" type="text" placeholder="ملاحظة (مثال: تصوير فيديو بداية الشهر)" class="flex-1 min-w-[160px] px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs outline-none" />
+        </div>
+        <p class="text-[11px] text-amber-800">سيتم تحديث قراءة الفاتورة وحفظ الصورة الملتقطة تلقائياً في سجل مراسلات وأرشيف الشقة كإثبات مرجعي.</p>
+      </div>
+
+      <div class="flex items-center justify-end gap-2">
+        <button id="cancelMediaReaderBtn" class="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-300 text-slate-700 hover:bg-slate-50">إلغاء</button>
+        <button id="applyMeterReadingBtn" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 flex items-center gap-1.5">
+          <i data-lucide="check-circle" class="w-4 h-4"></i>
+          اعتماد وترحيل إلى الفاتورة
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= OVERDUE NOTIFICATIONS MODAL ================= -->
+  <div id="overdueModal" class="no-print fixed inset-0 z-[85] hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 my-auto space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+            <i data-lucide="bell-ring" class="w-5 h-5 text-rose-600"></i>
+            إشعارات التسديد للمتأخرين
+          </h3>
+          <p class="text-[11px] text-slate-500">أرسل تذكيراً فورياً عبر واتساب أو تلجرام أو SMS أو ماسنجر وسيتم حفظ الإشعار في سجل المراسلات</p>
+        </div>
+        <button id="closeOverdueModal" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="overdueListContainer" class="space-y-2.5 max-h-[60vh] overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- ================= FISCAL YEAR & ANNUAL CLOSING MODAL ================= -->
+  <div id="fiscalModal" class="no-print fixed inset-0 z-[85] hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-200 my-auto space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="calendar-range" class="w-5 h-5 text-sky-600"></i>
+          إدارة السنة المالية والإقفال السنوي
+        </h3>
+        <button id="closeFiscalModal" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div id="fiscalSummaryBox" class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs space-y-2"></div>
+
+      <div class="space-y-2.5 text-xs">
+        <div class="flex items-center justify-between p-3 rounded-xl border border-slate-200">
+          <div>
+            <div class="font-bold text-slate-900">نوع الإقفال السنوي</div>
+            <div class="text-slate-500 text-[11px]">يدوي (بموافقتك) أو تلقائي عند فتح السنة التالية</div>
+          </div>
+          <select id="annualCloseModeSelect" class="px-2.5 py-1.5 rounded-lg border border-slate-300 font-semibold bg-white outline-none">
+            <option value="manual">يدوي</option>
+            <option value="auto">تلقائي</option>
+          </select>
+        </div>
+
+        <button id="toggleYearLockBtn" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold flex items-center justify-center gap-2">
+          <i data-lucide="lock" class="w-4 h-4"></i>
+          <span>إقفال السنة المالية الحالية</span>
+        </button>
+
+        <button id="openNextFiscalYearBtn" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold flex items-center justify-center gap-2">
+          <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+          <span>فتح السنة المالية التالية وترحيل الأرصدة</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= SIDEBAR (Desktop) ================= -->
+  <aside class="no-print hidden md:flex md:flex-col w-64 bg-[#0f2942] text-slate-100 shrink-0 sticky top-0 h-screen p-4 justify-between">
+    <div>
+      <div class="flex items-center gap-3 px-2 py-3 mb-4 border-b border-white/10">
+        <div id="sideLogoWrap" class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 to-cyan-600 flex items-center justify-center shadow-lg overflow-hidden shrink-0">
+          <i data-lucide="droplets" class="w-6 h-6 text-white"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="font-bold text-sm leading-tight text-white truncate">فواتير المياه</h1>
+          <p id="sideUserLabel" class="text-[11px] text-sky-200/90 truncate">المستخدم</p>
+        </div>
+      </div>
+
+      <nav class="space-y-1" id="desktopNav">
+        <button data-tab="dashboard" class="nav-item active w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          <span>لوحة التحكم</span>
+        </button>
+        <button data-tab="readings" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-200 hover:bg-white/10 transition">
+          <i data-lucide="gauge" class="w-4 h-4"></i>
+          <span>القراءات والفواتير</span>
+        </button>
+        <button data-tab="tankers" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-200 hover:bg-white/10 transition">
+          <i data-lucide="truck" class="w-4 h-4"></i>
+          <span>الوايتات والمطابقة</span>
+        </button>
+        <button data-tab="reports" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-200 hover:bg-white/10 transition">
+          <i data-lucide="printer" class="w-4 h-4"></i>
+          <span>التقارير والطباعة</span>
+        </button>
+        <button data-tab="messages" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-200 hover:bg-white/10 transition">
+          <span class="flex items-center gap-3"><i data-lucide="messages-square" class="w-4 h-4"></i><span>المراسلات والأرشيف</span></span>
+          <span id="sideMsgBadge" class="text-[10px] px-1.5 py-0.5 rounded-full bg-white/15 tabular-nums">0</span>
+        </button>
+        <button data-tab="history" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-200 hover:bg-white/10 transition">
+          <i data-lucide="history" class="w-4 h-4"></i>
+          <span>سجل الشقق السنوي</span>
+        </button>
+        <button data-tab="settings" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-200 hover:bg-white/10 transition">
+          <i data-lucide="settings" class="w-4 h-4"></i>
+          <span>الإعدادات والمظهر</span>
+        </button>
+      </nav>
+    </div>
+
+    <div class="space-y-2.5">
+      <button id="logoutBtn" class="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-white/10 hover:bg-rose-600/80 text-xs font-semibold text-white transition">
+        <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+        <span>تسجيل الخروج</span>
+      </button>
+      <div class="p-2.5 rounded-xl bg-white/5 border border-white/10 text-[10px] text-center text-sky-100/80 leading-relaxed">
+        © 2026 جميع الحقوق محفوظة<br />
+        <strong class="text-white">محمد سعيد سيف الحميدي</strong>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ================= MAIN CONTENT ================= -->
+  <main class="no-print flex-1 flex flex-col min-w-0 pb-20 md:pb-6">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200 px-3 md:px-6 py-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5">
+          <div id="mobileLogoWrap" class="md:hidden w-9 h-9 rounded-xl bg-sky-600 flex items-center justify-center text-white overflow-hidden">
+            <i data-lucide="droplets" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 id="pageTitle" class="text-sm sm:text-base md:text-lg font-bold text-slate-900">لوحة التحكم والتحليلات</h2>
+              <span id="yearLockedBadge" class="hidden px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold">سنة مقفلة</span>
+            </div>
+            <p class="text-[11px] text-slate-500 hidden sm:block">فكرة وتصميم: محمد سعيد سيف الحميدي</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+          <!-- Fiscal Year Selector -->
+          <div class="flex items-center gap-1 bg-slate-100 px-2 py-1.5 rounded-xl border border-slate-200">
+            <select id="yearSelect" class="bg-transparent text-xs font-bold text-[#0f2942] outline-none cursor-pointer"></select>
+            <button id="openFiscalModalBtn" title="إدارة السنة المالية والإقفال" class="p-1 rounded-lg bg-white hover:bg-sky-50 text-sky-700 border border-slate-200">
+              <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <!-- Month Selector -->
+          <div class="flex items-center gap-1 bg-slate-100 px-2.5 py-1.5 rounded-xl border border-slate-200">
+            <i data-lucide="calendar" class="w-3.5 h-3.5 text-sky-600"></i>
+            <select id="monthSelect" class="bg-transparent text-xs font-bold text-slate-900 outline-none cursor-pointer"></select>
+          </div>
+          <!-- Overdue Notifications -->
+          <button id="openOverdueBtn" class="relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition">
+            <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">إشعار المتأخرين</span>
+            <span id="headerOverdueCount" class="px-1.5 py-0.2 rounded-full bg-white text-rose-700 text-[10px] font-extrabold tabular-nums">0</span>
+          </button>
+          <!-- Photo/Video Meter Reader -->
+          <button id="openMediaReaderBtn" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition">
+            <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">قراءة من صورة/فيديو</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="p-3 sm:p-4 md:p-6 space-y-5 max-w-7xl w-full mx-auto">
+
+      <!-- ================= DASHBOARD TAB ================= -->
+      <section id="tab-dashboard" class="space-y-5">
+        <div id="smartAlerts" class="space-y-2"></div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+          <div class="card p-4">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-slate-500">الوحدات المستهلكة</span>
+              <span class="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center"><i data-lucide="droplet" class="w-4 h-4"></i></span>
+            </div>
+            <div class="text-2xl font-extrabold text-slate-900 tabular-nums" id="kpiUnits">0</div>
+            <div class="text-[11px] text-slate-500 mt-1" id="kpiUnitsSub">-</div>
+          </div>
+
+          <div class="card p-4">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-slate-500">قيمة الفواتير</span>
+              <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center"><i data-lucide="receipt" class="w-4 h-4"></i></span>
+            </div>
+            <div class="text-2xl font-extrabold text-slate-900 tabular-nums" id="kpiAmount">0</div>
+            <div class="text-[11px] text-slate-500 mt-1" id="kpiAmountSub">ريال</div>
+          </div>
+
+          <div class="card p-4">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-slate-500">الواصل (المحصّل)</span>
+              <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="check-circle-2" class="w-4 h-4"></i></span>
+            </div>
+            <div class="text-2xl font-extrabold text-emerald-700 tabular-nums" id="kpiPaid">0</div>
+            <div class="mt-1.5">
+              <div class="flex items-center justify-between text-[11px] mb-1">
+                <span class="text-slate-500">نسبة التحصيل</span>
+                <span id="kpiCollectionRate" class="font-bold text-emerald-700 tabular-nums">0%</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div id="kpiCollectionBar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card p-4">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-slate-500">إجمالي المتبقي</span>
+              <span class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center"><i data-lucide="alert-circle" class="w-4 h-4"></i></span>
+            </div>
+            <div class="text-2xl font-extrabold text-rose-600 tabular-nums" id="kpiTotalRem">0</div>
+            <div class="text-[11px] text-slate-500 mt-1" id="kpiRemSub">شامل المتأخرات</div>
+          </div>
+        </div>
+
+        <div class="card p-4 bg-gradient-to-l from-[#0f2942] to-[#164166] text-white">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h3 id="yrOverviewTitle" class="text-sm font-bold text-sky-100">ملخص السنة التراكمي</h3>
+              <p class="text-[11px] text-sky-200/80">إجمالي البيانات المسجلة للسنة المالية الحالية</p>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
+              <div><div class="text-[11px] text-sky-200/80">إجمالي الوحدات</div><div id="yrUnits" class="text-lg font-extrabold tabular-nums">0</div></div>
+              <div><div class="text-[11px] text-sky-200/80">إجمالي الفواتير</div><div id="yrAmount" class="text-lg font-extrabold tabular-nums">0</div></div>
+              <div><div class="text-[11px] text-sky-200/80">إجمالي المحصّل</div><div id="yrPaid" class="text-lg font-extrabold text-emerald-300 tabular-nums">0</div></div>
+              <div><div class="text-[11px] text-sky-200/80">إجمالي الوايتات</div><div id="yrTankers" class="text-lg font-extrabold text-amber-300 tabular-nums">0</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="card p-4 lg:col-span-2">
+            <h3 class="text-sm font-bold text-slate-900 mb-3">اتجاه الفواتير والتحصيل خلال السنة (ريال)</h3>
+            <div class="relative h-72"><canvas id="trendChart"></canvas></div>
+          </div>
+          <div class="card p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-900">توزيع استهلاك الشقق</h3>
+              <span id="pieMonthLabel" class="text-[11px] font-semibold text-sky-600"></span>
+            </div>
+            <div class="relative h-72"><canvas id="aptShareChart"></canvas></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="card p-4">
+            <h3 class="text-sm font-bold text-slate-900 mb-3">مطابقة العدادات مع الوايتات (وحدة)</h3>
+            <div class="relative h-64"><canvas id="tankerChart"></canvas></div>
+          </div>
+          <div class="card p-4 flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-900">حالة سداد الشقق للشهر المحدد</h3>
+              <button data-goto="readings" class="goto-btn text-xs font-semibold text-sky-600 hover:underline">عرض الكل</button>
+            </div>
+            <div class="overflow-x-auto flex-1">
+              <table class="w-full text-xs text-right">
+                <thead>
+                  <tr class="border-b border-slate-200 text-slate-500">
+                    <th class="py-2">الشقة</th>
+                    <th class="py-2">الوحدات</th>
+                    <th class="py-2">المطلوب الكلي</th>
+                    <th class="py-2">الحالة</th>
+                  </tr>
+                </thead>
+                <tbody id="dashStatusTable" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= READINGS & BILLS TAB ================= -->
+      <section id="tab-readings" class="hidden space-y-4">
+        <div class="card p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="relative">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2"></i>
+                <input id="searchTenant" type="text" placeholder="بحث بالاسم أو العداد..." class="pl-3 pr-9 py-2 rounded-xl border border-slate-300 text-xs outline-none w-48" />
+              </div>
+              <select id="statusFilter" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white outline-none">
+                <option value="all">كل الحالات</option>
+                <option value="unpaid">غير مسدد</option>
+                <option value="partial">جزئي</option>
+                <option value="paid">مسدد</option>
+                <option value="credit">رصيد دائن</option>
+              </select>
+              <label class="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold cursor-pointer">
+                <input id="autoCarryToggle" type="checkbox" class="accent-sky-600" />
+                <span>ترحيل تلقائي للأشهر التالية</span>
+              </label>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="flex items-center gap-1.5 bg-sky-50 px-2.5 py-1.5 rounded-xl border border-sky-200">
+                <label class="text-xs font-semibold text-sky-800">سعر الوحدة:</label>
+                <input id="globalUnitPrice" type="number" min="0" step="50" class="w-20 px-2 py-1 rounded-lg border border-sky-300 text-xs font-bold bg-white tabular-nums" />
+                <button id="applyPriceAllBtn" class="px-2.5 py-1 rounded-lg bg-sky-600 text-white text-xs font-semibold hover:bg-sky-700">تطبيق</button>
+              </div>
+              <button id="carryPrevReadingsBtn" class="flex items-center gap-1 px-3 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-semibold hover:bg-amber-100">
+                <i data-lucide="arrow-down-to-line" class="w-3.5 h-3.5"></i>
+                ترحيل يدوي من السابق
+              </button>
+              <button id="markAllPaidBtn" class="flex items-center gap-1 px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">
+                <i data-lucide="check-check" class="w-3.5 h-3.5"></i>
+                تسديد الكل
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="text-xs font-semibold text-slate-600">ملاحظة عامة للشهر:</label>
+            <input id="globalMonthNote" type="text" placeholder="مثال: تم إضافة 100 ريال مقابل تشغيل الدينمو" class="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl border border-slate-300 text-xs outline-none" />
+            <button id="applyNoteAllBtn" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">تطبيق على الكل</button>
+          </div>
+        </div>
+
+        <div class="card overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-right min-w-[1080px]">
+              <thead class="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <tr>
+                  <th class="p-3 font-bold">م</th>
+                  <th class="p-3 font-bold">الساكن ورقم العداد</th>
+                  <th class="p-3 font-bold">السعر</th>
+                  <th class="p-3 font-bold">السابقة</th>
+                  <th class="p-3 font-bold">الحالية</th>
+                  <th class="p-3 font-bold">الفارق</th>
+                  <th class="p-3 font-bold">القيمة</th>
+                  <th class="p-3 font-bold">الواصل</th>
+                  <th class="p-3 font-bold">المتبقي للشهر</th>
+                  <th class="p-3 font-bold">متأخرات سابقة</th>
+                  <th class="p-3 font-bold">إجمالي المتبقي</th>
+                  <th class="p-3 font-bold">الحالة</th>
+                  <th class="p-3 font-bold">إجراءات</th>
+                </tr>
+              </thead>
+              <tbody id="readingsTableBody" class="divide-y divide-slate-100"></tbody>
+              <tfoot id="readingsTableFoot" class="bg-slate-900 text-white font-bold"></tfoot>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TANKERS TAB ================= -->
+      <section id="tab-tankers" class="hidden space-y-4">
+        <div class="card p-5">
+          <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">إدارة ومطابقة الوايتات</h3>
+              <p class="text-xs text-slate-500">قارن إجمالي الوحدات المشتراة مع قراءات العدادات لاكتشاف الفاقد أو التوفير</p>
+            </div>
+            <div class="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
+              <label class="text-xs font-semibold text-slate-600">سعة الوايت الواحد:</label>
+              <input id="unitsPerTanker" type="number" min="1" value="6" class="w-16 px-2 py-1 rounded-lg border border-slate-300 text-xs font-bold text-center tabular-nums" />
+              <span class="text-xs text-slate-600">وحدات</span>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-right min-w-[760px]">
+              <thead class="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <tr>
+                  <th class="p-3 font-bold">الشهر</th>
+                  <th class="p-3 font-bold">عدد الوايتات</th>
+                  <th class="p-3 font-bold">وحدات الوايتات</th>
+                  <th class="p-3 font-bold">التكلفة (ريال)</th>
+                  <th class="p-3 font-bold">وحدات العدادات</th>
+                  <th class="p-3 font-bold">الفارق (وحدة)</th>
+                  <th class="p-3 font-bold">الفارق المالي</th>
+                  <th class="p-3 font-bold">التقييم</th>
+                </tr>
+              </thead>
+              <tbody id="tankersTableBody" class="divide-y divide-slate-100"></tbody>
+              <tfoot id="tankersTableFoot" class="bg-slate-900 text-white font-bold"></tfoot>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= REPORTS, PRINT & SHARE TAB ================= -->
+      <section id="tab-reports" class="hidden space-y-4">
+        <div class="card p-4 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">نطاق التقرير / الفاتورة</label>
+              <select id="repScope" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold outline-none">
+                <option value="single">ساكن محدد (شقة)</option>
+                <option value="all">جميع الساكنين (الشهر الكامل)</option>
+                <option value="overdue">المتأخرون عن السداد فقط</option>
+              </select>
+            </div>
+            <div id="repAptWrap">
+              <label class="block font-bold text-slate-700 mb-1">اختر الشقة</label>
+              <select id="repAptSelect" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold outline-none"></select>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">تخطيط الصفحة للطباعة</label>
+              <select id="repOrientation" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold outline-none">
+                <option value="portrait">عمودي (Portrait)</option>
+                <option value="landscape">أفقي (Landscape)</option>
+              </select>
+            </div>
+            <div class="flex items-end">
+              <label class="w-full flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-semibold cursor-pointer">
+                <input id="repFitPage" type="checkbox" checked class="accent-sky-600" />
+                <span>ملاءمة لعرض الصفحة</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+            <button id="expPdfPrintBtn" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">
+              <i data-lucide="file-text" class="w-4 h-4"></i>
+              طباعة / حفظ PDF
+            </button>
+            <button id="expExcelBtn" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+              تصدير Excel (.xls)
+            </button>
+            <button id="expWordBtn" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold">
+              <i data-lucide="file-type" class="w-4 h-4"></i>
+              تصدير Word (.doc)
+            </button>
+            <button id="expImageBtn" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold">
+              <i data-lucide="image" class="w-4 h-4"></i>
+              حفظ كصورة (PNG)
+            </button>
+
+            <div class="flex-1"></div>
+
+            <button id="shareGenericBtn" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">
+              <i data-lucide="share-2" class="w-4 h-4"></i>
+              مشاركة التقرير
+            </button>
+            <button id="shareWaBtn" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-bold">واتساب</button>
+            <button id="shareTgBtn" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold">تلجرام</button>
+            <button id="shareSmsBtn" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">SMS</button>
+          </div>
+        </div>
+
+        <div id="reportPreviewContainer" class="mx-auto space-y-4"></div>
+      </section>
+
+      <!-- ================= MESSAGES & ARCHIVE TAB ================= -->
+      <section id="tab-messages" class="hidden space-y-4">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="card p-4 space-y-3">
+            <h3 class="text-sm font-bold text-slate-900">اختر الساكن لعرض المحادثات والصور</h3>
+            <div id="msgTenantList" class="space-y-1.5"></div>
+          </div>
+
+          <div class="card p-4 lg:col-span-2 flex flex-col min-h-[500px]">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-3">
+              <div>
+                <h3 id="msgHeaderTitle" class="text-sm font-bold text-slate-900">سجل المراسلات والأرشيف</h3>
+                <p id="msgHeaderSub" class="text-[11px] text-slate-500">محفوظ محلياً مع الصور ولقطات الشاشة</p>
+              </div>
+              <div id="msgQuickLinks" class="flex items-center gap-1.5"></div>
+            </div>
+
+            <div id="msgThreadContainer" class="flex-1 space-y-3 overflow-y-auto max-h-[420px] p-1"></div>
+
+            <div class="mt-3 pt-3 border-t border-slate-200 space-y-2">
+              <div id="msgAttachedPreview" class="hidden flex items-center gap-2 bg-sky-50 p-2 rounded-xl border border-sky-200 text-xs">
+                <img id="msgAttachedThumb" src="" class="w-12 h-12 rounded-lg object-cover border" />
+                <span class="font-semibold text-sky-900 flex-1">تم إرفاق صورة / لقطة شاشة</span>
+                <button id="removeMsgAttachBtn" class="text-rose-600 font-bold">إزالة</button>
+              </div>
+              <div class="flex items-center gap-2">
+                <label title="إرفاق صورة أو لقطة شاشة" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer shrink-0">
+                  <i data-lucide="paperclip" class="w-4 h-4"></i>
+                  <input id="msgImageInput" type="file" accept="image/*" class="hidden" />
+                </label>
+                <input id="msgTextInput" type="text" placeholder="اكتب رسالة أو ملاحظة توثيقية لحفظها في الأرشيف..." class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-sky-500" />
+                <button id="msgSendBtn" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shrink-0">حفظ</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= HISTORY TAB ================= -->
+      <section id="tab-history" class="hidden space-y-4">
+        <div class="card p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <label class="text-xs font-bold text-slate-700">اختر الشقة:</label>
+            <select id="historyAptSelect" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white outline-none"></select>
+          </div>
+          <div id="historySummaryBadges" class="flex flex-wrap items-center gap-2 text-xs"></div>
+        </div>
+        <div class="card p-4">
+          <h3 class="text-sm font-bold text-slate-900 mb-3">منحنى الاستهلاك الشهري للشقة (وحدة)</h3>
+          <div class="relative h-64"><canvas id="aptHistoryChart"></canvas></div>
+        </div>
+        <div class="card overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-right min-w-[760px]">
+              <thead class="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <tr>
+                  <th class="p-3">الشهر</th><th class="p-3">السابقة</th><th class="p-3">الحالية</th>
+                  <th class="p-3">الفارق</th><th class="p-3">السعر</th><th class="p-3">القيمة</th>
+                  <th class="p-3">الواصل</th><th class="p-3">إجمالي المتبقي</th><th class="p-3">ملاحظات</th>
+                </tr>
+              </thead>
+              <tbody id="historyTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SETTINGS TAB ================= -->
+      <section id="tab-settings" class="hidden space-y-4">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- Branding & Appearance -->
+          <div class="card p-5 space-y-4">
+            <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="palette" class="w-4 h-4 text-sky-600"></i>
+              الهوية والشعار والخلفية وترويسة الفواتير
+            </h3>
+
+            <div class="space-y-3 text-xs">
+              <!-- App Logo -->
+              <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="flex items-center gap-3">
+                  <div id="settingsLogoPreview" class="w-12 h-12 rounded-xl bg-sky-600 flex items-center justify-center text-white overflow-hidden shrink-0">
+                    <i data-lucide="droplets" class="w-6 h-6"></i>
+                  </div>
+                  <div>
+                    <div class="font-bold text-slate-900">شعار التطبيق</div>
+                    <div class="text-slate-500">يظهر في القائمة وشاشة الدخول والفواتير</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <label class="px-3 py-1.5 rounded-lg bg-sky-600 text-white font-semibold cursor-pointer hover:bg-sky-700">رفع<input id="uploadLogoInput" type="file" accept="image/*" class="hidden" /></label>
+                  <button id="clearLogoBtn" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-100">حذف</button>
+                </div>
+              </div>
+
+              <!-- Invoice Header Banner -->
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <div class="font-bold text-slate-900">صورة ترويسة الفواتير والتقارير</div>
+                    <div class="text-slate-500">تُدرج أعلى جميع الفواتير المطبوعة وWord وExcel</div>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <label class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold cursor-pointer hover:bg-indigo-700">رفع<input id="uploadHeaderInput" type="file" accept="image/*" class="hidden" /></label>
+                    <button id="clearHeaderBtn" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-100">حذف</button>
+                  </div>
+                </div>
+                <img id="settingsHeaderPreview" src="" class="hidden w-full h-20 object-cover rounded-lg border" />
+              </div>
+
+              <!-- App Background -->
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                <div class="flex items-center justify-between">
+                  <div class="font-bold text-slate-900">خلفية التطبيق</div>
+                  <div class="flex items-center gap-1.5">
+                    <label class="px-3 py-1.5 rounded-lg bg-slate-800 text-white font-semibold cursor-pointer hover:bg-slate-700">صورة مخصصة<input id="uploadBgInput" type="file" accept="image/*" class="hidden" /></label>
+                    <button id="clearBgBtn" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-600">افتراضي</button>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <button data-bg="#f1f5f9" class="bg-preset-btn w-8 h-8 rounded-lg border-2 border-slate-300" style="background:#f1f5f9" title="رمادي هادئ"></button>
+                  <button data-bg="linear-gradient(135deg,#e0f2fe,#f8fafc)" class="bg-preset-btn w-8 h-8 rounded-lg border-2 border-sky-200" style="background:linear-gradient(135deg,#e0f2fe,#f8fafc)" title="أزرق مائي"></button>
+                  <button data-bg="linear-gradient(135deg,#ecfdf5,#f8fafc)" class="bg-preset-btn w-8 h-8 rounded-lg border-2 border-emerald-200" style="background:linear-gradient(135deg,#ecfdf5,#f8fafc)" title="نعناعي"></button>
+                  <button data-bg="linear-gradient(135deg,#fef3c7,#f8fafc)" class="bg-preset-btn w-8 h-8 rounded-lg border-2 border-amber-200" style="background:linear-gradient(135deg,#fef3c7,#f8fafc)" title="رملي دافئ"></button>
+                  <button data-bg="linear-gradient(135deg,#e2e8f0,#cbd5e1)" class="bg-preset-btn w-8 h-8 rounded-lg border-2 border-slate-400" style="background:linear-gradient(135deg,#e2e8f0,#cbd5e1)" title="فضي"></button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Automation & Closing Settings -->
+            <div class="pt-3 border-t border-slate-200 space-y-2.5 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-slate-800">طريقة ترحيل المبالغ والقراءات</span>
+                <select id="settingsCarryMode" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold outline-none">
+                  <option value="auto">تلقائي</option>
+                  <option value="manual">يدوي</option>
+                </select>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-slate-800">الإقفال السنوي للحسابات</span>
+                <select id="settingsCloseMode" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold outline-none">
+                  <option value="manual">يدوي</option>
+                  <option value="auto">تلقائي</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tenants Directory + Backup + IP -->
+          <div class="space-y-4">
+            <div class="card p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-900">دليل الساكنين والشقق</h3>
+                <button id="addAptBtn" class="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-sky-600 text-white text-xs font-semibold hover:bg-sky-700">
+                  <i data-lucide="plus" class="w-4 h-4"></i> إضافة شقة
+                </button>
+              </div>
+              <div id="tenantsListContainer" class="space-y-2 max-h-72 overflow-y-auto"></div>
+            </div>
+
+            <div class="card p-5 space-y-3">
+              <h3 class="text-sm font-bold text-slate-900">النسخ الاحتياطي والاستعادة</h3>
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                <button id="exportJsonBtn" class="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-slate-900 text-white font-semibold hover:bg-slate-800"><i data-lucide="download" class="w-4 h-4"></i>تصدير JSON</button>
+                <label class="flex items-center justify-center gap-1.5 py-2.5 rounded-xl border border-slate-300 bg-white font-semibold cursor-pointer hover:bg-slate-50"><i data-lucide="upload" class="w-4 h-4"></i>استعادة JSON<input id="importJsonInput" type="file" accept=".json" class="hidden" /></label>
+              </div>
+              <button id="resetDataBtn" class="w-full py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold hover:bg-rose-100">استعادة البيانات الأصلية من الإكسل</button>
+            </div>
+
+            <div class="card p-4 bg-[#0f2942] text-white text-center space-y-1">
+              <div class="text-xs font-bold text-sky-300">حقوق الملكية الفكرية</div>
+              <div class="text-sm font-extrabold">محمد سعيد سيف الحميدي</div>
+              <p class="text-[11px] text-slate-300">جميع الحقوق محفوظة © 2026 — نظام إدارة فواتير وعدادات المياه</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="no-print md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-40 px-1 py-1.5 flex items-center justify-around">
+    <button data-tab="dashboard" class="mobile-nav-item active flex flex-col items-center gap-0.5 text-[10px] text-slate-500 px-1.5 py-1"><i data-lucide="layout-dashboard" class="w-5 h-5"></i><span>الرئيسية</span></button>
+    <button data-tab="readings" class="mobile-nav-item flex flex-col items-center gap-0.5 text-[10px] text-slate-500 px-1.5 py-1"><i data-lucide="gauge" class="w-5 h-5"></i><span>القراءات</span></button>
+    <button data-tab="reports" class="mobile-nav-item flex flex-col items-center gap-0.5 text-[10px] text-slate-500 px-1.5 py-1"><i data-lucide="printer" class="w-5 h-5"></i><span>التقارير</span></button>
+    <button data-tab="messages" class="mobile-nav-item flex flex-col items-center gap-0.5 text-[10px] text-slate-500 px-1.5 py-1"><i data-lucide="messages-square" class="w-5 h-5"></i><span>المراسلات</span></button>
+    <button data-tab="settings" class="mobile-nav-item flex flex-col items-center gap-0.5 text-[10px] text-slate-500 px-1.5 py-1"><i data-lucide="settings" class="w-5 h-5"></i><span>المزيد</span></button>
+  </nav>
+
+  <!-- Print Area -->
+  <div id="printArea"></div>
+
+  <script>
+    const INITIAL_EXCEL_DATA = {"1": {"month": 1, "monthName": "يناير", "year": 2026, "tankers": 7, "tankerUnits": 42, "tankerCost": 42000, "apts": [{"apt": 1, "name": "مجاهد حسين الحدي", "meter": "9935", "unitPrice": 1000, "prev": 251, "curr": 251, "diff": 0, "amount": 0, "paid": 0, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": "يرجى تنظيف العداد"}, {"apt": 2, "name": "فؤاد الحطامي", "meter": "10A605850", "unitPrice": 1000, "prev": 636, "curr": 642, "diff": 6, "amount": 6000, "paid": 6000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 3, "name": "أحمد صالح الجلعي", "meter": "19010058", "unitPrice": 1000, "prev": 179, "curr": 180, "diff": 1, "amount": 1000, "paid": 1000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 4, "name": "عائلة المرحوم / منصر موسى", "meter": "1147201", "unitPrice": 1000, "prev": 101, "curr": 108, "diff": 7, "amount": 7000, "paid": 7000, "remaining": 0, "prevArrears": 2000, "totalRemaining": 2000, "note": ""}, {"apt": 5, "name": "سعيد سيف الحميدي", "meter": "3278", "unitPrice": 1000, "prev": 1612, "curr": 1622, "diff": 10, "amount": 10000, "paid": 10000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 6, "name": "الدكتور / سعيد القرشي", "meter": "15068460", "unitPrice": 1000, "prev": 664, "curr": 670, "diff": 6, "amount": 6000, "paid": 6000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 7, "name": "عارف الورد", "meter": "2014002792", "unitPrice": 1000, "prev": 1226, "curr": 1241, "diff": 15, "amount": 15000, "paid": 15000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}]}, "2": {"month": 2, "monthName": "فبراير", "year": 2026, "tankers": 7, "tankerUnits": 42, "tankerCost": 42000, "apts": [{"apt": 1, "name": "مجاهد حسين الحدي", "meter": "9935", "unitPrice": 1000, "prev": 251, "curr": 251, "diff": 0, "amount": 0, "paid": 0, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 2, "name": "فؤاد الحطامي", "meter": "10A605850", "unitPrice": 1000, "prev": 642, "curr": 650, "diff": 8, "amount": 8000, "paid": 8000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 3, "name": "أحمد صالح الجلعي", "meter": "19010058", "unitPrice": 1000, "prev": 180, "curr": 180, "diff": 0, "amount": 0, "paid": 0, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 4, "name": "عائلة المرحوم / منصر موسى", "meter": "1147201", "unitPrice": 1000, "prev": 108, "curr": 115, "diff": 7, "amount": 7000, "paid": 9000, "remaining": -2000, "prevArrears": 2000, "totalRemaining": 0, "note": ""}, {"apt": 5, "name": "سعيد سيف الحميدي", "meter": "003278", "unitPrice": 1000, "prev": 1622, "curr": 1633, "diff": 11, "amount": 11000, "paid": 11000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 6, "name": "الدكتور / سعيد القرشي", "meter": "15068460", "unitPrice": 1000, "prev": 670, "curr": 678, "diff": 8, "amount": 8000, "paid": 8000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 7, "name": "عارف الورد", "meter": "2014002792", "unitPrice": 1000, "prev": 1241, "curr": 1255, "diff": 14, "amount": 14000, "paid": 14000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}]}, "3": {"month": 3, "monthName": "مارس", "year": 2026, "tankers": 8, "tankerUnits": 48, "tankerCost": 48000, "apts": [{"apt": 1, "name": "مجاهد حسين الحدي", "meter": "9935", "unitPrice": 1000, "prev": 251, "curr": 255, "diff": 4, "amount": 4000, "paid": 4000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 2, "name": "فؤاد الحطامي", "meter": "10A605850", "unitPrice": 1000, "prev": 650, "curr": 656, "diff": 6, "amount": 6000, "paid": 6000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 3, "name": "أحمد صالح الجلعي", "meter": "19010058", "unitPrice": 1000, "prev": 180, "curr": 180, "diff": 0, "amount": 0, "paid": 0, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 4, "name": "عائلة المرحوم / منصر موسى", "meter": "1147201", "unitPrice": 1000, "prev": 115, "curr": 121, "diff": 6, "amount": 6000, "paid": 6000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 5, "name": "سعيد سيف الحميدي", "meter": "3278", "unitPrice": 1000, "prev": 1633, "curr": 1643, "diff": 10, "amount": 10000, "paid": 10000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 6, "name": "الدكتور / سعيد القرشي", "meter": "15068460", "unitPrice": 1000, "prev": 678, "curr": 686, "diff": 8, "amount": 8000, "paid": 8000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 7, "name": "عارف الورد", "meter": "2014002792", "unitPrice": 1000, "prev": 1255, "curr": 1269, "diff": 14, "amount": 14000, "paid": 14000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}]}, "4": {"month": 4, "monthName": "أبريل", "year": 2026, "tankers": 8, "tankerUnits": 48, "tankerCost": 48000, "apts": [{"apt": 1, "name": "مجاهد حسين الحدي", "meter": "9935", "unitPrice": 1000, "prev": 255, "curr": 260, "diff": 5, "amount": 5000, "paid": 5000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 2, "name": "فؤاد الحطامي", "meter": "10A605850", "unitPrice": 1000, "prev": 656, "curr": 661, "diff": 5, "amount": 5000, "paid": 5000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 3, "name": "أحمد صالح الجلعي", "meter": "19010058", "unitPrice": 1000, "prev": 180, "curr": 181, "diff": 1, "amount": 1000, "paid": 1000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 4, "name": "عائلة المرحوم / منصر موسى", "meter": "1147201", "unitPrice": 1000, "prev": 121, "curr": 126, "diff": 5, "amount": 5000, "paid": 5000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 5, "name": "سعيد سيف الحميدي", "meter": "3278", "unitPrice": 1000, "prev": 1643, "curr": 1653, "diff": 10, "amount": 10000, "paid": 10000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 6, "name": "الدكتور / سعيد القرشي", "meter": "15068460", "unitPrice": 1000, "prev": 686, "curr": 692, "diff": 6, "amount": 6000, "paid": 6000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 7, "name": "عارف الورد", "meter": "2014002792", "unitPrice": 1000, "prev": 1269, "curr": 1284, "diff": 15, "amount": 15000, "paid": 15000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}]}, "5": {"month": 5, "monthName": "مايو", "year": 2026, "tankers": 9, "tankerUnits": 54, "tankerCost": 54000, "apts": [{"apt": 1, "name": "مجاهد حسين الحدي", "meter": "9935", "unitPrice": 1200, "prev": 260, "curr": 264, "diff": 4, "amount": 4800, "paid": 4800, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": "تم زيادة 200 ريال في سعر الوحدة مقابل حق تشغيل الدينمو كهرباء 1600 ريال والمتبقي 14 ألف لتنظيف الخزان الأرضي"}, {"apt": 2, "name": "فؤاد الحطامي", "meter": "10A605850", "unitPrice": 1200, "prev": 661, "curr": 673, "diff": 12, "amount": 14400, "paid": 0, "remaining": 14400, "prevArrears": 0, "totalRemaining": 14400, "note": "تم زيادة 200 ريال في سعر الوحدة مقابل حق تشغيل الدينمو كهرباء 1600 ريال والمتبقي 14 ألف لتنظيف الخزان الأرضي"}, {"apt": 3, "name": "أحمد صالح الجلعي", "meter": "19010058", "unitPrice": 1200, "prev": 181, "curr": 183, "diff": 2, "amount": 2400, "paid": 2400, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": "تم زيادة 200 ريال في سعر الوحدة مقابل حق تشغيل الدينمو كهرباء 1600 ريال والمتبقي 14 ألف لتنظيف الخزان الأرضي"}, {"apt": 4, "name": "عائلة المرحوم / منصر موسى", "meter": "1147201", "unitPrice": 1200, "prev": 126, "curr": 132, "diff": 6, "amount": 7200, "paid": 7200, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": "تم زيادة 200 ريال في سعر الوحدة مقابل حق تشغيل الدينمو كهرباء 1600 ريال والمتبقي 14 ألف لتنظيف الخزان الأرضي"}, {"apt": 5, "name": "سعيد سيف الحميدي", "meter": "3278", "unitPrice": 1200, "prev": 1653, "curr": 1662, "diff": 9, "amount": 10800, "paid": 10800, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": "تم زيادة 200 ريال في سعر الوحدة مقابل حق تشغيل الدينمو كهرباء 1600 ريال والمتبقي 14 ألف لتنظيف الخزان الأرضي"}, {"apt": 6, "name": "الدكتور / سعيد القرشي", "meter": "15068460", "unitPrice": 1200, "prev": 692, "curr": 702, "diff": 10, "amount": 12000, "paid": 12000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": "تم زيادة 200 ريال في سعر الوحدة مقابل حق تشغيل الدينمو كهرباء 1600 ريال والمتبقي 14 ألف لتنظيف الخزان الأرضي"}, {"apt": 7, "name": "عارف الورد", "meter": "2014002792", "unitPrice": 1200, "prev": 1284, "curr": 1299, "diff": 15, "amount": 18000, "paid": 18000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": "تم زيادة 200 ريال في سعر الوحدة مقابل حق تشغيل الدينمو كهرباء 1600 ريال والمتبقي 14 ألف لتنظيف الخزان الأرضي"}]}, "6": {"month": 6, "monthName": "يونيو", "year": 2026, "tankers": 8, "tankerUnits": 48, "tankerCost": 48000, "apts": [{"apt": 1, "name": "مجاهد حسين الحدي", "meter": "9935", "unitPrice": 1000, "prev": 264, "curr": 266, "diff": 2, "amount": 2000, "paid": 0, "remaining": 2000, "prevArrears": 0, "totalRemaining": 2000, "note": "خمسون على الوحدة حق الكهرباء لتشغيل الدينمه"}, {"apt": 2, "name": "فؤاد الحطامي", "meter": "10A605850", "unitPrice": 1000, "prev": 673, "curr": 679, "diff": 6, "amount": 6000, "paid": 0, "remaining": 6000, "prevArrears": 16550, "totalRemaining": 22550, "note": "مع حق نظافة الخزان 2150"}, {"apt": 3, "name": "أحمد صالح الجلعي", "meter": "19010058", "unitPrice": 1000, "prev": 183, "curr": 185, "diff": 2, "amount": 2000, "paid": 2000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 4, "name": "عائلة المرحوم / منصر موسى", "meter": "1147201", "unitPrice": 1000, "prev": 132, "curr": 140, "diff": 8, "amount": 8000, "paid": 8000, "remaining": 0, "prevArrears": 4600, "totalRemaining": 4600, "note": "مع حق نظافة الخزان 4600"}, {"apt": 5, "name": "سعيد سيف الحميدي", "meter": "3278", "unitPrice": 1000, "prev": 1662, "curr": 1669, "diff": 7, "amount": 7000, "paid": 7000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 6, "name": "الدكتور / سعيد القرشي", "meter": "15068460", "unitPrice": 1000, "prev": 702, "curr": 714, "diff": 12, "amount": 12000, "paid": 12000, "remaining": 0, "prevArrears": 4600, "totalRemaining": 4600, "note": "مع حق نظافة الخزان 4600"}, {"apt": 7, "name": "عارف الورد", "meter": "2014002792", "unitPrice": 1000, "prev": 1299, "curr": 1314, "diff": 15, "amount": 15000, "paid": 15000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": "واصل ما تم تقديمه يوم تنظيف الخزان 10400"}]}, "7": {"month": 7, "monthName": "يوليو", "year": 2026, "tankers": 9, "tankerUnits": 54, "tankerCost": 54000, "apts": [{"apt": 1, "name": "مجاهد حسين الحدي", "meter": "9935", "unitPrice": 1000, "prev": 266, "curr": 281, "diff": 15, "amount": 15000, "paid": 15000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 2, "name": "فؤاد الحطامي", "meter": "10A605850", "unitPrice": 1000, "prev": 679, "curr": 679, "diff": 0, "amount": 0, "paid": 15000, "remaining": -15000, "prevArrears": 22550, "totalRemaining": 7550, "note": "مع حق تنظيف الخزان 2150 ريال"}, {"apt": 3, "name": "أحمد صالح الجلعي", "meter": "19010058", "unitPrice": 1000, "prev": 185, "curr": 186, "diff": 1, "amount": 1000, "paid": 1000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 4, "name": "عائلة المرحوم / منصر موسى", "meter": "1147201", "unitPrice": 1000, "prev": 140, "curr": 148, "diff": 8, "amount": 8000, "paid": 8000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 5, "name": "سعيد سيف الحميدي", "meter": "3278", "unitPrice": 1000, "prev": 1669, "curr": 1674, "diff": 5, "amount": 5000, "paid": 5000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 6, "name": "الدكتور / سعيد القرشي", "meter": "15068460", "unitPrice": 1000, "prev": 714, "curr": 725, "diff": 11, "amount": 11000, "paid": 11000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 7, "name": "عارف الورد", "meter": "2014002792", "unitPrice": 1000, "prev": 1314, "curr": 1328, "diff": 14, "amount": 14000, "paid": 14000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}]}, "8": {"month": 8, "monthName": "أغسطس", "year": 2026, "tankers": 8, "tankerUnits": 48, "tankerCost": 48000, "apts": [{"apt": 1, "name": "مجاهد حسين الحدي", "meter": "9935", "unitPrice": 1000, "prev": 281, "curr": 292, "diff": 11, "amount": 11000, "paid": 11000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 2, "name": "فؤاد الحطامي", "meter": "10A605850", "unitPrice": 1000, "prev": 679, "curr": 679, "diff": 0, "amount": 0, "paid": 7550, "remaining": -7550, "prevArrears": 7550, "totalRemaining": 0, "note": ""}, {"apt": 3, "name": "أحمد صالح الجلعي", "meter": "19010058", "unitPrice": 1000, "prev": 186, "curr": 188, "diff": 2, "amount": 2000, "paid": 2000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 4, "name": "عائلة المرحوم / منصر موسى", "meter": "1147201", "unitPrice": 1000, "prev": 148, "curr": 155, "diff": 7, "amount": 7000, "paid": 7000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": "حسبت من حال الإيجار"}, {"apt": 5, "name": "سعيد سيف الحميدي", "meter": "3278", "unitPrice": 1000, "prev": 1674, "curr": 1682, "diff": 8, "amount": 8000, "paid": 8000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 6, "name": "الدكتور / سعيد القرشي", "meter": "15068460", "unitPrice": 1000, "prev": 725, "curr": 735, "diff": 10, "amount": 10000, "paid": 10000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 7, "name": "عارف الورد", "meter": "2014002792", "unitPrice": 1000, "prev": 1328, "curr": 1341, "diff": 13, "amount": 13000, "paid": 12000, "remaining": 1000, "prevArrears": 0, "totalRemaining": 1000, "note": ""}]}, "9": {"month": 9, "monthName": "سبتمبر", "year": 2026, "tankers": 0, "tankerUnits": 0, "tankerCost": 0, "apts": [{"apt": 1, "name": "مجاهد حسين الحدي", "meter": "9935", "unitPrice": 1000, "prev": 292, "curr": 298, "diff": 6, "amount": 6000, "paid": 6000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 2, "name": "فؤاد الحطامي", "meter": "10A605850", "unitPrice": 1000, "prev": 679, "curr": 679, "diff": 0, "amount": 0, "paid": 0, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 3, "name": "أحمد صالح الجلعي", "meter": "19010058", "unitPrice": 1000, "prev": 188, "curr": 189, "diff": 1, "amount": 1000, "paid": 1000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 4, "name": "عائلة المرحوم / منصر موسى", "meter": "1147201", "unitPrice": 1000, "prev": 155, "curr": 162, "diff": 7, "amount": 7000, "paid": 7000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": "تم إيصال واحتساب المبلغ من حال ايجار شقة محمد سعيد لشهر أكتوبر 2026م"}, {"apt": 5, "name": "سعيد سيف الحميدي", "meter": "3278", "unitPrice": 1000, "prev": 1682, "curr": 1689, "diff": 7, "amount": 7000, "paid": 7000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 6, "name": "الدكتور / سعيد القرشي", "meter": "15068460", "unitPrice": 1000, "prev": 735, "curr": 745, "diff": 10, "amount": 10000, "paid": 10000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 7, "name": "عارف الورد", "meter": "2014002792", "unitPrice": 1000, "prev": 1341, "curr": 1357, "diff": 16, "amount": 16000, "paid": 13000, "remaining": 3000, "prevArrears": 1000, "totalRemaining": 4000, "note": ""}]}, "10": {"month": 10, "monthName": "أكتوبر", "year": 2026, "tankers": 7, "tankerUnits": 42, "tankerCost": 42000, "apts": [{"apt": 1, "name": "مجاهد حسين الحدي", "meter": "9935", "unitPrice": 1100, "prev": 298, "curr": 303, "diff": 5, "amount": 5500, "paid": 6000, "remaining": -500, "prevArrears": 0, "totalRemaining": -500, "note": "تم إضافة 100ريال مقابل تشغيل الدينمه"}, {"apt": 2, "name": "فؤاد الحطامي", "meter": "10A605850", "unitPrice": 1100, "prev": 679, "curr": 685, "diff": 6, "amount": 6600, "paid": 6000, "remaining": 600, "prevArrears": 0, "totalRemaining": 600, "note": "تم إضافة 100ريال مقابل تشغيل الدينمه"}, {"apt": 3, "name": "أحمد صالح الجلعي", "meter": "19010058", "unitPrice": 1100, "prev": 189, "curr": 190, "diff": 1, "amount": 1100, "paid": 1100, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": "تم إضافة 100ريال مقابل تشغيل الدينمه"}, {"apt": 4, "name": "عائلة المرحوم / منصر موسى", "meter": "1147201", "unitPrice": 1100, "prev": 162, "curr": 170, "diff": 8, "amount": 8800, "paid": 8000, "remaining": 800, "prevArrears": 0, "totalRemaining": 800, "note": "تم إضافة 100ريال مقابل تشغيل الدينمه"}, {"apt": 5, "name": "سعيد سيف الحميدي", "meter": "3278", "unitPrice": 1100, "prev": 1689, "curr": 1695, "diff": 6, "amount": 6600, "paid": 6600, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": "تم إضافة 100ريال مقابل تشغيل الدينمه"}, {"apt": 6, "name": "الدكتور / سعيد القرشي", "meter": "15068460", "unitPrice": 1100, "prev": 745, "curr": 754, "diff": 9, "amount": 9900, "paid": 9500, "remaining": 400, "prevArrears": 0, "totalRemaining": 400, "note": "تم إضافة 100ريال مقابل تشغيل الدينمه"}, {"apt": 7, "name": "عارف الورد", "meter": "2014002792", "unitPrice": 1100, "prev": 1357, "curr": 1372, "diff": 15, "amount": 16500, "paid": 14000, "remaining": 2500, "prevArrears": 4000, "totalRemaining": 6500, "note": "تم إضافة 100ريال مقابل تشغيل الدينمه"}]}, "11": {"month": 11, "monthName": "نوفمبر", "year": 2026, "tankers": 7, "tankerUnits": 42, "tankerCost": 42000, "apts": [{"apt": 1, "name": "مجاهد حسين الحدي", "meter": "9935", "unitPrice": 1000, "prev": 303, "curr": 308, "diff": 5, "amount": 5000, "paid": 0, "remaining": 5000, "prevArrears": -500, "totalRemaining": 4500, "note": ""}, {"apt": 2, "name": "فؤاد الحطامي", "meter": "10A605850", "unitPrice": 1000, "prev": 685, "curr": 691, "diff": 6, "amount": 6000, "paid": 0, "remaining": 6000, "prevArrears": 600, "totalRemaining": 6600, "note": ""}, {"apt": 3, "name": "أحمد صالح الجلعي", "meter": "19010058", "unitPrice": 1000, "prev": 190, "curr": 191, "diff": 1, "amount": 1000, "paid": 0, "remaining": 1000, "prevArrears": 0, "totalRemaining": 1000, "note": ""}, {"apt": 4, "name": "عائلة المرحوم / منصر موسى", "meter": "1147201", "unitPrice": 1000, "prev": 170, "curr": 176, "diff": 6, "amount": 6000, "paid": 0, "remaining": 6000, "prevArrears": 800, "totalRemaining": 6800, "note": ""}, {"apt": 5, "name": "سعيد سيف الحميدي", "meter": "3278", "unitPrice": 1000, "prev": 1695, "curr": 1701, "diff": 6, "amount": 6000, "paid": 6000, "remaining": 0, "prevArrears": 0, "totalRemaining": 0, "note": ""}, {"apt": 6, "name": "الدكتور / سعيد القرشي", "meter": "15068460", "unitPrice": 1000, "prev": 754, "curr": 761, "diff": 7, "amount": 7000, "paid": 0, "remaining": 7000, "prevArrears": 400, "totalRemaining": 7400, "note": ""}, {"apt": 7, "name": "عارف الورد", "meter": "2014002792", "unitPrice": 1000, "prev": 1372, "curr": 1385, "diff": 13, "amount": 13000, "paid": 15000, "remaining": -2000, "prevArrears": 6500, "totalRemaining": 4500, "note": ""}]}};
+    const STORAGE_KEY = 'water_billing_v2_state';
+    const AUTH_KEY = 'water_billing_v2_auth';
+
+    const MONTHS_AR = {
+      1: 'يناير', 2: 'فبراير', 3: 'مارس', 4: 'أبريل',
+      5: 'مايو', 6: 'يونيو', 7: 'يوليو', 8: 'أغسطس',
+      9: 'سبتمبر', 10: 'أكتوبر', 11: 'نوفمبر', 12: 'ديسمبر'
+    };
+
+    const TAB_TITLES = {
+      dashboard: 'لوحة التحكم والتحليلات',
+      readings: 'إدارة القراءات والفواتير',
+      tankers: 'الوايتات ومطابقة الاستهلاك',
+      reports: 'التقارير والطباعة والمشاركة',
+      messages: 'المراسلات والأرشيف والصور',
+      history: 'سجل الشقق السنوي',
+      settings: 'الإعدادات والمظهر والملكية'
+    };
+
+    let state = {
+      activeTab: 'dashboard',
+      activeYear: 2026,
+      activeMonth: 11,
+      selectedMsgApt: 1,
+      selectedHistoryApt: 1,
+      unitsPerTanker: 6,
+      autoCarry: true,
+      annualCloseMode: 'manual',
+      lockedYears: {},
+      branding: {
+        logo: '',
+        headerImage: '',
+        bg: '#f1f5f9',
+        orientation: 'portrait',
+        fitPage: true
+      },
+      profiles: {},   // keyed by apt number
+      messages: {},   // keyed by apt number -> [{id, date, channel, text, image}]
+      years: {}       // keyed by year string -> { "1": {...}, ..., "12": {...} }
+    };
+
+    let currentUser = null;
+    let charts = { trend: null, aptShare: null, tanker: null, aptHistory: null };
+    let pendingMsgImage = '';
+    let mrCapturedDataUrl = '';
+    let editingAptOriginal = null;
+
+    function deepClone(o) { return JSON.parse(JSON.stringify(o)); }
+    function fmtNum(n) { return (Number(n) || 0).toLocaleString('en-US'); }
+    function nowStamp() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+    }
+
+    function showToast(msg, type = 'info') {
+      const el = document.getElementById('toast');
+      const inner = document.getElementById('toastInner');
+      inner.className = 'px-4 py-2.5 rounded-xl shadow-xl text-sm font-semibold flex items-center gap-2 ' +
+        (type === 'success' ? 'bg-emerald-700 text-white' : type === 'error' ? 'bg-rose-700 text-white' : 'bg-slate-900 text-white');
+      inner.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
+    }
+
+    function askConfirm(title, message, onOk) {
+      const modal = document.getElementById('confirmModal');
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+      const close = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); };
+      document.getElementById('confirmOkBtn').onclick = () => { close(); onOk(); };
+      document.getElementById('confirmCancelBtn').onclick = close;
+    }
+
+    function openLightbox(src, caption = '') {
+      document.getElementById('lightboxImg').src = src;
+      document.getElementById('lightboxCaption').textContent = caption;
+      const m = document.getElementById('lightboxModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+
+    function buildDecemberFromNovember(yearObj) {
+      const nov = yearObj['11'];
+      if (!nov) return;
+      yearObj['12'] = {
+        month: 12, monthName: 'ديسمبر', year: Number(nov.year) || 2026,
+        tankers: 0, tankerUnits: 0, tankerCost: 0,
+        apts: nov.apts.map(a => ({
+          apt: a.apt, name: a.name, meter: a.meter, unitPrice: 1000,
+          prev: a.curr, curr: a.curr, diff: 0, amount: 0, paid: 0, remaining: 0,
+          prevArrears: a.totalRemaining, totalRemaining: a.totalRemaining, note: ''
+        }))
+      };
+    }
+
+    function initDefaultProfiles(yearObj) {
+      const ref = yearObj['11'] || yearObj['1'];
+      if (!ref) return;
+      ref.apts.forEach(a => {
+        if (!state.profiles[a.apt]) {
+          state.profiles[a.apt] = {
+            apt: a.apt, name: a.name, floor: '', moveInDate: '', meter: a.meter,
+            countryCode: '+967', smsPhone: '', whatsappPhone: '', telegram: '', facebook: ''
+          };
+        }
+      });
+    }
+
+    function loadState() {
+      let saved = null;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) saved = JSON.parse(raw);
+      } catch (e) {}
+
+      if (saved && saved.years && Object.keys(saved.years).length > 0) {
+        state = Object.assign(state, saved);
+      } else {
+        const y2026 = deepClone(INITIAL_EXCEL_DATA);
+        buildDecemberFromNovember(y2026);
+        state.years = { '2026': y2026 };
+        initDefaultProfiles(y2026);
+      }
+      initDefaultProfiles(currentYearObj());
+
+      try {
+        const authRaw = localStorage.getItem(AUTH_KEY);
+        if (authRaw) currentUser = JSON.parse(authRaw).session || null;
+      } catch (e) {}
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          activeYear: state.activeYear,
+          activeMonth: state.activeMonth,
+          unitsPerTanker: state.unitsPerTanker,
+          autoCarry: state.autoCarry,
+          annualCloseMode: state.annualCloseMode,
+          lockedYears: state.lockedYears,
+          branding: state.branding,
+          profiles: state.profiles,
+          messages: state.messages,
+          years: state.years
+        }));
+      } catch (e) {}
+    }
+
+    function currentYearObj() { return state.years[String(state.activeYear)]; }
+    function currentMonthObj() { return currentYearObj()[String(state.activeMonth)]; }
+    function isYearLocked() { return !!state.lockedYears[String(state.activeYear)]; }
+
+    function recalcApt(a) {
+      a.prev = Number(a.prev) || 0;
+      a.curr = Number(a.curr) || 0;
+      a.unitPrice = Number(a.unitPrice) || 0;
+      a.paid = Number(a.paid) || 0;
+      a.prevArrears = Number(a.prevArrears) || 0;
+      a.diff = a.curr - a.prev;
+      a.amount = Math.round(a.diff * a.unitPrice);
+      a.remaining = a.amount - a.paid;
+      a.totalRemaining = a.remaining + a.prevArrears;
+    }
+
+    function cascadeCarryForward(fromMonth) {
+      if (!state.autoCarry) return;
+      const yo = currentYearObj();
+      for (let m = fromMonth; m < 12; m++) {
+        const cm = yo[String(m)], nm = yo[String(m + 1)];
+        if (!cm || !nm) continue;
+        cm.apts.forEach(a => {
+          recalcApt(a);
+          const nextA = nm.apts.find(x => x.apt === a.apt);
+          if (nextA) {
+            nextA.prev = a.curr;
+            nextA.prevArrears = a.totalRemaining;
+            recalcApt(nextA);
+          }
+        });
+      }
+    }
+
+    function getStatusInfo(a) {
+      if (a.diff < 0) return { key: 'error', label: 'خطأ قراءة', cls: 'bg-rose-100 text-rose-800 border-rose-200' };
+      if (a.totalRemaining < 0) return { key: 'credit', label: 'رصيد دائن', cls: 'bg-sky-100 text-sky-800 border-sky-200' };
+      if (a.totalRemaining === 0 && a.amount === 0) return { key: 'paid', label: 'لا استهلاك', cls: 'bg-slate-100 text-slate-600 border-slate-200' };
+      if (a.totalRemaining === 0) return { key: 'paid', label: 'مسدد', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200' };
+      if (a.paid > 0) return { key: 'partial', label: 'جزئي', cls: 'bg-amber-100 text-amber-800 border-amber-200' };
+      return { key: 'unpaid', label: 'غير مسدد', cls: 'bg-rose-100 text-rose-700 border-rose-200' };
+    }
+
+    function getMonthTotals(m, year = state.activeYear) {
+      const md = state.years[String(year)]?.[String(m)];
+      if (!md) return { units: 0, amount: 0, paid: 0, rem: 0, arrears: 0, totalRem: 0, tankers: 0 };
+      let units = 0, amount = 0, paid = 0, rem = 0, arrears = 0, totalRem = 0;
+      md.apts.forEach(a => {
+        recalcApt(a);
+        units += a.diff; amount += a.amount; paid += a.paid;
+        rem += a.remaining; arrears += a.prevArrears; totalRem += a.totalRemaining;
+      });
+      return { units, amount, paid, rem, arrears, totalRem, tankers: Number(md.tankers) || 0 };
+    }
+
+    function logMessage(apt, channel, text, image = '') {
+      const key = String(apt);
+      if (!state.messages[key]) state.messages[key] = [];
+      state.messages[key].push({ id: Date.now() + Math.random(), date: nowStamp(), channel, text, image });
+      saveState();
+      updateMsgBadge();
+    }
+
+    function updateMsgBadge() {
+      let total = 0;
+      Object.values(state.messages).forEach(arr => total += arr.length);
+      const b = document.getElementById('sideMsgBadge');
+      if (b) b.textContent = total;
+    }
+
+    function applyBranding() {
+      // Background
+      const bg = state.branding.bg || '#f1f5f9';
+      if (bg.startsWith('data:image')) {
+        document.body.style.backgroundImage = `url(${bg})`;
+        document.body.style.backgroundColor = '#f1f5f9';
+      } else if (bg.includes('gradient')) {
+        document.body.style.backgroundImage = bg;
+      } else {
+        document.body.style.backgroundImage = 'none';
+        document.body.style.backgroundColor = bg;
+      }
+      // Logo
+      const logoTargets = ['sideLogoWrap', 'mobileLogoWrap', 'authLogoWrap', 'settingsLogoPreview'];
+      logoTargets.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (state.branding.logo) {
+          el.innerHTML = `<img src="${state.branding.logo}" class="w-full h-full object-cover" alt="logo" />`;
+        } else {
+          el.innerHTML = `<i data-lucide="droplets" class="w-6 h-6 text-white"></i>`;
+        }
+      });
+      // Header image preview in settings
+      const hp = document.getElementById('settingsHeaderPreview');
+      if (hp) {
+        if (state.branding.headerImage) { hp.src = state.branding.headerImage; hp.classList.remove('hidden'); }
+        else hp.classList.add('hidden');
+      }
+      // Print page orientation
+      const ori = state.branding.orientation || 'portrait';
+      document.getElementById('dynamicPrintPageStyle').textContent = `@page { size: A4 ${ori}; margin: 10mm; }`;
+    }
+
+    function renderAuth() {
+      const scr = document.getElementById('authScreen');
+      if (currentUser) {
+        scr.classList.add('hidden');
+        document.getElementById('sideUserLabel').textContent = currentUser.name || currentUser.identifier || 'مستخدم';
+      } else {
+        scr.classList.remove('hidden');
+      }
+    }
+
+    function getAuthUsers() {
+      try {
+        const raw = localStorage.getItem(AUTH_KEY);
+        return raw ? (JSON.parse(raw).users || []) : [];
+      } catch (e) { return []; }
+    }
+
+    function saveAuth(users, session) {
+      try { localStorage.setItem(AUTH_KEY, JSON.stringify({ users, session })); } catch (e) {}
+    }
+
+    function populateSelectors() {
+      const ySel = document.getElementById('yearSelect');
+      ySel.innerHTML = Object.keys(state.years).sort().map(y => `<option value="${y}" ${Number(y)===state.activeYear?'selected':''}>${y}م${state.lockedYears[y]?' 🔒':''}</option>`).join('');
+
+      const mSel = document.getElementById('monthSelect');
+      mSel.innerHTML = '';
+      for (let m = 1; m <= 12; m++) {
+        const opt = document.createElement('option');
+        opt.value = m;
+        opt.textContent = `${MONTHS_AR[m]} ${state.activeYear}`;
+        if (m === state.activeMonth) opt.selected = true;
+        mSel.appendChild(opt);
+      }
+
+      const md = currentMonthObj();
+      const aptOpts = md.apts.map(a => `<option value="${a.apt}">شقة ${a.apt} - ${a.name}</option>`).join('');
+      ['repAptSelect', 'historyAptSelect', 'mrAptSelect'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = aptOpts;
+      });
+      document.getElementById('historyAptSelect').value = state.selectedHistoryApt;
+      document.getElementById('mrMonthSelect').innerHTML = Array.from({length:12},(_,i)=>`<option value="${i+1}" ${i+1===state.activeMonth?'selected':''}>${MONTHS_AR[i+1]} ${state.activeYear}</option>`).join('');
+
+      const overdueCount = md.apts.filter(a => { recalcApt(a); return a.totalRemaining > 0; }).length;
+      document.getElementById('headerOverdueCount').textContent = overdueCount;
+
+      document.getElementById('yearLockedBadge').classList.toggle('hidden', !isYearLocked());
+      document.getElementById('autoCarryToggle').checked = !!state.autoCarry;
+      document.getElementById('settingsCarryMode').value = state.autoCarry ? 'auto' : 'manual';
+      document.getElementById('settingsCloseMode').value = state.annualCloseMode || 'manual';
+      document.getElementById('repOrientation').value = state.branding.orientation || 'portrait';
+      document.getElementById('repFitPage').checked = state.branding.fitPage !== false;
+      updateMsgBadge();
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll('main section[id^="tab-"]').forEach(s => s.classList.add('hidden'));
+      document.getElementById(`tab-${tab}`).classList.remove('hidden');
+      document.getElementById('pageTitle').textContent = TAB_TITLES[tab] || 'فواتير المياه';
+      document.querySelectorAll('#desktopNav .nav-item').forEach(b => {
+        b.classList.toggle('active', b.dataset.tab === tab);
+        b.classList.toggle('text-slate-200', b.dataset.tab !== tab);
+      });
+      document.querySelectorAll('.mobile-nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderDashboard() {
+      const m = state.activeMonth, md = currentMonthObj();
+      const tot = getMonthTotals(m);
+      const prevTot = m > 1 ? getMonthTotals(m - 1) : null;
+
+      document.getElementById('kpiUnits').textContent = fmtNum(tot.units);
+      document.getElementById('kpiUnitsSub').textContent = prevTot ? `${tot.units-prevTot.units>=0?'+':''}${tot.units-prevTot.units} وحدة عن ${MONTHS_AR[m-1]}` : 'أول شهر بالسنة';
+      document.getElementById('kpiAmount').textContent = fmtNum(tot.amount);
+      document.getElementById('kpiAmountSub').textContent = `سعر الوحدة: ${fmtNum(md.apts[0]?.unitPrice || 0)} ريال`;
+      document.getElementById('kpiPaid').textContent = fmtNum(tot.paid);
+      const rate = tot.amount > 0 ? Math.min(100, Math.max(0, Math.round((tot.paid / tot.amount) * 100))) : (tot.paid > 0 ? 100 : 0);
+      document.getElementById('kpiCollectionRate').textContent = `${rate}%`;
+      document.getElementById('kpiCollectionBar').style.width = `${rate}%`;
+      document.getElementById('kpiTotalRem').textContent = fmtNum(tot.totalRem);
+      const unpaidCount = md.apts.filter(a => a.totalRemaining > 0).length;
+      document.getElementById('kpiRemSub').textContent = unpaidCount > 0 ? `${unpaidCount} شقق عليها مستحقات` : 'لا توجد متأخرات!';
+
+      document.getElementById('yrOverviewTitle').textContent = `ملخص السنة التراكمي (${state.activeYear}م)`;
+      let yrU=0, yrA=0, yrP=0, yrT=0;
+      for (let i=1;i<=12;i++){ const t=getMonthTotals(i); yrU+=t.units; yrA+=t.amount; yrP+=t.paid; yrT+=t.tankers; }
+      document.getElementById('yrUnits').textContent = fmtNum(yrU);
+      document.getElementById('yrAmount').textContent = fmtNum(yrA);
+      document.getElementById('yrPaid').textContent = fmtNum(yrP);
+      document.getElementById('yrTankers').textContent = fmtNum(yrT);
+
+      const alerts = [];
+      if (isYearLocked()) {
+        alerts.push(`<div class="px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-semibold">هذه السنة المالية (${state.activeYear}م) مقفلة حالياً للحماية من التعديل. يمكنك فتح قفلها من زر إدارة السنة المالية.</div>`);
+      }
+      if (unpaidCount > 0) {
+        alerts.push(`<div class="flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+          <span>يوجد <strong>${unpaidCount}</strong> شقق متأخرة عن السداد في ${MONTHS_AR[m]} بإجمالي <strong>${fmtNum(tot.totalRem)}</strong> ريال.</span>
+          <button onclick="openOverdueModal()" class="underline shrink-0 font-bold">إرسال إشعارات</button>
+        </div>`);
+      }
+      document.getElementById('smartAlerts').innerHTML = alerts.join('');
+
+      document.getElementById('dashStatusTable').innerHTML = md.apts.map(a => {
+        const st = getStatusInfo(a);
+        return `<tr>
+          <td class="py-2 font-semibold text-slate-900">شقة ${a.apt} <span class="text-slate-400 font-normal">- ${a.name.split(' ')[0]}</span></td>
+          <td class="py-2 tabular-nums">${fmtNum(a.diff)}</td>
+          <td class="py-2 font-bold tabular-nums">${fmtNum(a.totalRemaining)}</td>
+          <td class="py-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${st.cls}">${st.label}</span></td>
+        </tr>`;
+      }).join('');
+      document.getElementById('pieMonthLabel').textContent = `${MONTHS_AR[m]} ${state.activeYear}`;
+
+      const labels=[], billed=[], paid=[], mUnits=[], tUnits=[];
+      for (let i=1;i<=12;i++){
+        labels.push(MONTHS_AR[i]);
+        const t = getMonthTotals(i);
+        billed.push(t.amount); paid.push(t.paid); mUnits.push(t.units); tUnits.push(t.tankers * state.unitsPerTanker);
+      }
+
+      if (charts.trend) charts.trend.destroy();
+      charts.trend = new Chart(document.getElementById('trendChart'), {
+        type: 'bar',
+        data: { labels, datasets: [
+          { label: 'قيمة الفواتير', data: billed, backgroundColor: '#0284c7', borderRadius: 6 },
+          { label: 'الواصل (المحصّل)', data: paid, backgroundColor: '#10b981', borderRadius: 6 }
+        ]},
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true } } }
+      });
+
+      if (charts.aptShare) charts.aptShare.destroy();
+      charts.aptShare = new Chart(document.getElementById('aptShareChart'), {
+        type: 'doughnut',
+        data: { labels: md.apts.map(a=>`شقة ${a.apt}`), datasets: [{ data: md.apts.map(a=>Math.max(0,a.diff)), backgroundColor: ['#0284c7','#0ea5e9','#14b8a6','#f59e0b','#6366f1','#ec4899','#0f2942','#84cc16'] }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } } }
+      });
+
+      if (charts.tanker) charts.tanker.destroy();
+      charts.tanker = new Chart(document.getElementById('tankerChart'), {
+        type: 'line',
+        data: { labels, datasets: [
+          { label: 'استهلاك العدادات', data: mUnits, borderColor: '#0284c7', backgroundColor: 'rgba(2,132,199,0.1)', tension: 0.3, fill: true },
+          { label: 'وحدات الوايتات', data: tUnits, borderColor: '#f59e0b', borderDash: [5,5], tension: 0.3 }
+        ]},
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true } } }
+      });
+    }
+
+    function renderReadings() {
+      const m = state.activeMonth, md = currentMonthObj();
+      const locked = isYearLocked();
+      const q = document.getElementById('searchTenant').value.trim().toLowerCase();
+      const filter = document.getElementById('statusFilter').value;
+      if (md.apts.length) document.getElementById('globalUnitPrice').value = md.apts[0].unitPrice;
+
+      const rows = md.apts.filter(a => {
+        recalcApt(a);
+        const st = getStatusInfo(a);
+        return (!q || a.name.toLowerCase().includes(q) || String(a.meter).toLowerCase().includes(q) || String(a.apt).includes(q)) && (filter === 'all' || st.key === filter);
+      });
+
+      const tbody = document.getElementById('readingsTableBody');
+      tbody.innerHTML = rows.map(a => {
+        const st = getStatusInfo(a);
+        const dis = locked ? 'disabled' : '';
+        return `<tr class="hover:bg-slate-50">
+          <td class="p-3 font-bold">${a.apt}</td>
+          <td class="p-3"><div class="font-bold text-slate-900 whitespace-nowrap">${a.name}</div><div class="text-[10px] text-slate-500">عداد: ${a.meter}</div></td>
+          <td class="p-2"><input ${dis} data-apt="${a.apt}" data-field="unitPrice" type="number" min="0" step="50" value="${a.unitPrice}" class="reading-input w-20 px-2 py-1 rounded-lg border border-slate-300 tabular-nums" /></td>
+          <td class="p-2"><input ${dis} data-apt="${a.apt}" data-field="prev" type="number" min="0" value="${a.prev}" class="reading-input w-20 px-2 py-1 rounded-lg border border-slate-300 bg-slate-50 tabular-nums" /></td>
+          <td class="p-2"><input ${dis} data-apt="${a.apt}" data-field="curr" type="number" min="0" value="${a.curr}" class="reading-input w-20 px-2 py-1 rounded-lg border border-sky-300 font-bold tabular-nums" /></td>
+          <td class="p-3 font-extrabold tabular-nums ${a.diff<0?'text-rose-600':'text-sky-700'}">${fmtNum(a.diff)}</td>
+          <td class="p-3 font-bold tabular-nums">${fmtNum(a.amount)}</td>
+          <td class="p-2"><input ${dis} data-apt="${a.apt}" data-field="paid" type="number" min="0" value="${a.paid}" class="reading-input w-24 px-2 py-1 rounded-lg border border-emerald-300 font-bold text-emerald-800 tabular-nums" /></td>
+          <td class="p-3 font-semibold tabular-nums">${fmtNum(a.remaining)}</td>
+          <td class="p-2"><input ${dis} data-apt="${a.apt}" data-field="prevArrears" type="number" value="${a.prevArrears}" class="reading-input w-20 px-2 py-1 rounded-lg border border-slate-300 tabular-nums" /></td>
+          <td class="p-3 font-extrabold tabular-nums ${a.totalRemaining>0?'text-rose-600':'text-emerald-700'}">${fmtNum(a.totalRemaining)}</td>
+          <td class="p-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${st.cls}">${st.label}</span></td>
+          <td class="p-3">
+            <div class="flex items-center gap-1">
+              <button ${dis} data-apt="${a.apt}" title="سداد كامل" class="pay-full-btn p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100"><i data-lucide="check" class="w-3.5 h-3.5"></i></button>
+              <button data-apt="${a.apt}" title="قراءة بالصورة/الفيديو" class="cam-apt-btn p-1.5 rounded-lg bg-sky-50 text-sky-700 hover:bg-sky-100"><i data-lucide="camera" class="w-3.5 h-3.5"></i></button>
+              <button data-apt="${a.apt}" title="تقرير/فاتورة" class="inv-apt-btn p-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100"><i data-lucide="printer" class="w-3.5 h-3.5"></i></button>
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+
+      const tot = getMonthTotals(m);
+      document.getElementById('readingsTableFoot').innerHTML = `<tr>
+        <td class="p-3" colspan="5">الإجمالي (${MONTHS_AR[m]} ${state.activeYear})</td>
+        <td class="p-3 tabular-nums text-sky-300">${fmtNum(tot.units)}</td>
+        <td class="p-3 tabular-nums">${fmtNum(tot.amount)}</td>
+        <td class="p-3 tabular-nums text-emerald-300">${fmtNum(tot.paid)}</td>
+        <td class="p-3 tabular-nums">${fmtNum(tot.rem)}</td>
+        <td class="p-3 tabular-nums">${fmtNum(tot.arrears)}</td>
+        <td class="p-3 tabular-nums text-rose-300">${fmtNum(tot.totalRem)}</td>
+        <td colspan="2"></td>
+      </tr>`;
+
+      tbody.querySelectorAll('.reading-input').forEach(inp => {
+        inp.addEventListener('change', (e) => {
+          const aptNum = Number(e.target.dataset.apt), field = e.target.dataset.field;
+          const target = md.apts.find(x => x.apt === aptNum);
+          if (!target) return;
+          target[field] = Number(e.target.value) || 0;
+          recalcApt(target);
+          if (field === 'curr' && target.diff < 0) showToast('تنبيه: القراءة الحالية أقل من السابقة!', 'error');
+          cascadeCarryForward(m);
+          saveState();
+          renderReadings();
+          lucide.createIcons();
+        });
+      });
+      tbody.querySelectorAll('.pay-full-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const aptNum = Number(btn.dataset.apt);
+          const target = md.apts.find(x => x.apt === aptNum);
+          if (!target) return;
+          recalcApt(target);
+          target.paid = Math.max(0, target.amount + target.prevArrears);
+          recalcApt(target);
+          cascadeCarryForward(m);
+          logMessage(aptNum, 'سند سداد', `تم تسجيل سداد كامل لشهر ${MONTHS_AR[m]} ${state.activeYear} بمبلغ ${fmtNum(target.paid)} ريال.`);
+          showToast(`تم تسجيل سداد كامل لشقة ${aptNum}`, 'success');
+          renderAll();
+        });
+      });
+      tbody.querySelectorAll('.cam-apt-btn').forEach(btn => btn.addEventListener('click', () => openMediaReaderModal(Number(btn.dataset.apt))));
+      tbody.querySelectorAll('.inv-apt-btn').forEach(btn => btn.addEventListener('click', () => {
+        document.getElementById('repScope').value = 'single';
+        document.getElementById('repAptSelect').value = btn.dataset.apt;
+        switchTab('reports');
+      }));
+    }
+
+    function renderTankers() {
+      document.getElementById('unitsPerTanker').value = state.unitsPerTanker;
+      let sT=0, sTU=0, sTC=0, sMU=0, html='';
+      for (let i=1;i<=12;i++){
+        const md = currentYearObj()[String(i)], tot = getMonthTotals(i);
+        const tk = Number(md.tankers) || 0, tU = tk * state.unitsPerTanker;
+        const tC = tk > 0 ? (Number(md.tankerCost) || tU * 1000) : 0;
+        const diff = tot.units - tU, dm = diff * (md.apts[0]?.unitPrice || 1000);
+        sT+=tk; sTU+=tU; sTC+=tC; sMU+=tot.units;
+        let b = tk===0 && tot.units===0 ? '<span class="px-2 py-0.5 rounded-full text-[10px] bg-slate-100 text-slate-500">لم يُسجل</span>' :
+                tk===0 ? '<span class="px-2 py-0.5 rounded-full text-[10px] bg-amber-100 text-amber-800 font-bold">ناقص</span>' :
+                diff>=0 ? '<span class="px-2 py-0.5 rounded-full text-[10px] bg-emerald-100 text-emerald-800 font-bold">مطابق/فائض</span>' :
+                '<span class="px-2 py-0.5 rounded-full text-[10px] bg-rose-100 text-rose-700 font-bold">عجز/تسرب</span>';
+        html += `<tr class="hover:bg-slate-50">
+          <td class="p-3 font-bold">${MONTHS_AR[i]} ${state.activeYear}</td>
+          <td class="p-2"><input ${isYearLocked()?'disabled':''} data-month="${i}" type="number" min="0" value="${tk}" class="tanker-count-inp w-16 px-2 py-1 rounded-lg border border-slate-300 text-center font-bold tabular-nums" /></td>
+          <td class="p-3 tabular-nums">${fmtNum(tU)}</td><td class="p-3 tabular-nums">${fmtNum(tC)}</td>
+          <td class="p-3 font-bold text-sky-700 tabular-nums">${fmtNum(tot.units)}</td>
+          <td class="p-3 font-bold tabular-nums ${diff<0?'text-rose-600':'text-emerald-700'}">${diff>0?'+':''}${fmtNum(diff)}</td>
+          <td class="p-3 tabular-nums">${dm>0?'+':''}${fmtNum(dm)}</td><td class="p-3">${b}</td>
+        </tr>`;
+      }
+      document.getElementById('tankersTableBody').innerHTML = html;
+      document.getElementById('tankersTableFoot').innerHTML = `<tr><td class="p-3">الإجمالي</td><td class="p-3 text-amber-300 tabular-nums">${fmtNum(sT)}</td><td class="p-3 tabular-nums">${fmtNum(sTU)}</td><td class="p-3 tabular-nums">${fmtNum(sTC)}</td><td class="p-3 text-sky-300 tabular-nums">${fmtNum(sMU)}</td><td class="p-3 tabular-nums">${fmtNum(sMU-sTU)}</td><td colspan="2"></td></tr>`;
+      document.querySelectorAll('.tanker-count-inp').forEach(inp => {
+        inp.addEventListener('change', e => {
+          const m = String(e.target.dataset.month), c = Math.max(0, Number(e.target.value)||0);
+          currentYearObj()[m].tankers = c;
+          currentYearObj()[m].tankerUnits = c * state.unitsPerTanker;
+          currentYearObj()[m].tankerCost = c * state.unitsPerTanker * 1000;
+          saveState(); renderTankers(); showToast('تم تحديث الوايتات', 'success');
+        });
+      });
+    }
+
+    function getReportTargetApts() {
+      const scope = document.getElementById('repScope').value;
+      const md = currentMonthObj();
+      if (scope === 'single') {
+        const num = Number(document.getElementById('repAptSelect').value) || md.apts[0]?.apt;
+        const a = md.apts.find(x => x.apt === num) || md.apts[0];
+        return a ? [a] : [];
+      }
+      if (scope === 'overdue') return md.apts.filter(a => { recalcApt(a); return a.totalRemaining > 0; });
+      return md.apts;
+    }
+
+    function buildInvoiceHtml(m, a) {
+      recalcApt(a);
+      const st = getStatusInfo(a);
+      const p = state.profiles[a.apt] || {};
+      const headerBanner = state.branding.headerImage
+        ? `<img src="${state.branding.headerImage}" class="w-full h-24 object-cover rounded-xl mb-4 border" />` : '';
+      const logoImg = state.branding.logo
+        ? `<img src="${state.branding.logo}" class="w-11 h-11 rounded-xl object-cover border" />`
+        : `<div class="w-11 h-11 rounded-xl bg-[#0f2942] text-white flex items-center justify-center"><i data-lucide="droplets" class="w-6 h-6"></i></div>`;
+      const fitCls = state.branding.fitPage !== false ? 'w-full' : 'max-w-3xl mx-auto';
+      return `<div class="invoice-sheet card ${fitCls} p-5 border-2 border-[#0f2942] bg-white">
+        ${headerBanner}
+        <div class="flex items-start justify-between border-b-2 border-[#0f2942] pb-3 mb-3">
+          <div class="flex items-center gap-3">
+            ${logoImg}
+            <div>
+              <h3 class="text-lg font-extrabold text-[#0f2942]">فاتورة استهلاك المياه</h3>
+              <p class="text-[11px] text-slate-600">كشف حساب الوحدات المستهلكة وقيمتها المستحقة</p>
+            </div>
+          </div>
+          <div class="text-left">
+            <div class="text-sm font-bold text-[#0f2942]">${MONTHS_AR[m]} ${state.activeYear}م</div>
+            <span class="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${st.cls}">${st.label}</span>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
+          <div><span class="text-slate-500 block">الأخ / المحترم</span><strong class="text-slate-900">${a.name}</strong></div>
+          <div><span class="text-slate-500 block">رقم الشقة</span><strong>شقة (${a.apt}) ${p.floor?`- ${p.floor}`:''}</strong></div>
+          <div><span class="text-slate-500 block">رقم العداد</span><strong class="tabular-nums">${a.meter}</strong></div>
+          <div><span class="text-slate-500 block">رقم التواصل</span><strong dir="ltr">${p.smsPhone||p.whatsappPhone||'-'}</strong></div>
+        </div>
+        <table class="w-full text-xs text-center border-collapse border border-slate-300">
+          <thead><tr class="bg-[#0f2942] text-white">
+            <th class="border border-slate-300 p-2">سعر الوحدة</th><th class="border border-slate-300 p-2">السابقة</th>
+            <th class="border border-slate-300 p-2">الحالية</th><th class="border border-slate-300 p-2">الفارق</th>
+            <th class="border border-slate-300 p-2">القيمة</th><th class="border border-slate-300 p-2">الواصل</th>
+            <th class="border border-slate-300 p-2">المتأخرات</th><th class="border border-slate-300 p-2">إجمالي المتبقي</th>
+          </tr></thead>
+          <tbody><tr class="font-bold text-sm">
+            <td class="border border-slate-300 p-2.5 tabular-nums">${fmtNum(a.unitPrice)}</td>
+            <td class="border border-slate-300 p-2.5 tabular-nums">${fmtNum(a.prev)}</td>
+            <td class="border border-slate-300 p-2.5 tabular-nums">${fmtNum(a.curr)}</td>
+            <td class="border border-slate-300 p-2.5 tabular-nums text-sky-700">${fmtNum(a.diff)}</td>
+            <td class="border border-slate-300 p-2.5 tabular-nums">${fmtNum(a.amount)}</td>
+            <td class="border border-slate-300 p-2.5 tabular-nums text-emerald-700">${fmtNum(a.paid)}</td>
+            <td class="border border-slate-300 p-2.5 tabular-nums">${fmtNum(a.prevArrears)}</td>
+            <td class="border border-slate-300 p-2.5 tabular-nums bg-rose-50 text-rose-700">${fmtNum(a.totalRemaining)}</td>
+          </tr></tbody>
+        </table>
+        ${a.note ? `<div class="mt-2.5 p-2 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900"><strong>ملاحظات:</strong> ${a.note}</div>` : ''}
+        <div class="mt-4 pt-3 border-t border-dashed border-slate-300 flex flex-wrap items-center justify-between gap-3 text-[11px]">
+          <p class="text-rose-800 font-semibold max-w-md">يرجى التسديد خلال ثلاثة أيام ليتم تسليمها لصاحب الوايت - ما لم سيتم قطع الماء حتى يتم التسديد.</p>
+          <div class="text-center min-w-[120px]"><div class="text-slate-500 mb-5">توقيع المستلم</div><div class="border-b border-slate-400"></div></div>
+        </div>
+        <div class="mt-2 text-[9px] text-slate-400 text-center">نظام فواتير المياه — فكرة وتصميم: محمد سعيد سيف الحميدي © 2026</div>
+      </div>`;
+    }
+
+    function renderReports() {
+      const scope = document.getElementById('repScope').value;
+      document.getElementById('repAptWrap').classList.toggle('hidden', scope !== 'single');
+      const apts = getReportTargetApts();
+      const container = document.getElementById('reportPreviewContainer');
+      if (!apts.length) {
+        container.innerHTML = `<div class="card p-8 text-center text-sm text-slate-500">لا توجد فواتير مطابقة للنطاق المحدد.</div>`;
+        return;
+      }
+      container.innerHTML = apts.map(a => buildInvoiceHtml(state.activeMonth, a)).join('');
+    }
+
+    function downloadBlob(filename, blob) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function exportWordOrExcel(type) {
+      const apts = getReportTargetApts();
+      if (!apts.length) return showToast('لا توجد بيانات للتصدير', 'error');
+      const m = state.activeMonth;
+      const bodyHtml = apts.map(a => {
+        recalcApt(a);
+        return `<div style="border:2px solid #0f2942;padding:14px;margin-bottom:16px;font-family:Arial,sans-serif;">
+          ${state.branding.headerImage ? `<img src="${state.branding.headerImage}" style="width:100%;max-height:90px;object-fit:cover;" />` : ''}
+          <h2 style="color:#0f2942;margin:6px 0;">فاتورة استهلاك المياه — ${MONTHS_AR[m]} ${state.activeYear}م</h2>
+          <p><strong>الساكن:</strong> ${a.name} | <strong>الشقة:</strong> ${a.apt} | <strong>رقم العداد:</strong> ${a.meter}</p>
+          <table border="1" cellspacing="0" cellpadding="6" style="width:100%;border-collapse:collapse;text-align:center;">
+            <tr style="background:#0f2942;color:#fff;"><th>السعر</th><th>السابقة</th><th>الحالية</th><th>الفارق</th><th>القيمة</th><th>الواصل</th><th>المتأخرات</th><th>إجمالي المتبقي</th></tr>
+            <tr><td>${a.unitPrice}</td><td>${a.prev}</td><td>${a.curr}</td><td>${a.diff}</td><td>${a.amount}</td><td>${a.paid}</td><td>${a.prevArrears}</td><td><strong>${a.totalRemaining}</strong></td></tr>
+          </table>
+          ${a.note ? `<p><strong>ملاحظات:</strong> ${a.note}</p>` : ''}
+          <p style="color:#9f1239;font-size:12px;">يرجى التسديد خلال ثلاثة أيام ليتم تسليمها لصاحب الوايت - ما لم سيتم قطع الماء حتى يتم التسديد.</p>
+          <p style="font-size:10px;color:#64748b;">فكرة وتصميم: محمد سعيد سيف الحميدي © 2026</p>
+        </div>`;
+      }).join('');
+      const doc = `<html dir="rtl" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8" /></head><body dir="rtl">${bodyHtml}  <script>
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body></html>`;
+      if (type === 'word') {
+        downloadBlob(`water_report_${state.activeYear}_${m}.doc`, new Blob(['\uFEFF' + doc], { type: 'application/msword' }));
+        showToast('تم تصدير ملف Word بنجاح', 'success');
+      } else {
+        downloadBlob(`water_report_${state.activeYear}_${m}.xls`, new Blob(['\uFEFF' + doc], { type: 'application/vnd.ms-excel' }));
+        showToast('تم تصدير ملف Excel بنجاح', 'success');
+      }
+    }
+
+    function exportInvoiceAsImage() {
+      const apts = getReportTargetApts();
+      if (!apts.length) return showToast('لا توجد فاتورة', 'error');
+      const a = apts[0]; recalcApt(a);
+      const m = state.activeMonth;
+      const c = document.createElement('canvas');
+      c.width = 900; c.height = 560;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.fillStyle = '#0f2942'; ctx.fillRect(0, 0, c.width, 96);
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'right';
+      ctx.font = 'bold 30px Tahoma, Arial'; ctx.fillText(`فاتورة استهلاك المياه - ${MONTHS_AR[m]} ${state.activeYear}م`, 860, 56);
+      ctx.font = '18px Tahoma, Arial'; ctx.fillStyle = '#bae6fd'; ctx.fillText(`شقة رقم ${a.apt} | عداد: ${a.meter}`, 860, 84);
+
+      ctx.fillStyle = '#0f172a'; ctx.font = 'bold 24px Tahoma, Arial';
+      ctx.fillText(`الأخ / ${a.name} المحترم`, 860, 150);
+
+      const rows = [
+        ['القراءة السابقة', fmtNum(a.prev), 'القراءة الحالية', fmtNum(a.curr)],
+        ['عدد الوحدات', fmtNum(a.diff), 'سعر الوحدة', fmtNum(a.unitPrice)],
+        ['قيمة الوحدات', fmtNum(a.amount) + ' ريال', 'الواصل', fmtNum(a.paid) + ' ريال'],
+        ['المتأخرات السابقة', fmtNum(a.prevArrears) + ' ريال', 'إجمالي المتبقي', fmtNum(a.totalRemaining) + ' ريال']
+      ];
+      let y = 200;
+      rows.forEach((r, idx) => {
+        ctx.fillStyle = idx % 2 === 0 ? '#f1f5f9' : '#e2e8f0';
+        ctx.fillRect(40, y, 820, 54);
+        ctx.fillStyle = '#334155'; ctx.font = 'bold 18px Tahoma, Arial';
+        ctx.fillText(r[0], 840, y + 34);
+        ctx.fillStyle = '#0f2942'; ctx.fillText(r[1], 620, y + 34);
+        ctx.fillStyle = '#334155'; ctx.fillText(r[2], 420, y + 34);
+        ctx.fillStyle = idx === 3 ? '#be123c' : '#0f2942'; ctx.fillText(r[3], 210, y + 34);
+        y += 60;
+      });
+      ctx.fillStyle = '#9f1239'; ctx.font = 'bold 17px Tahoma, Arial';
+      ctx.fillText('يرجى التسديد خلال ثلاثة أيام ليتم تسليمها لصاحب الوايت - ما لم سيتم قطع الماء حتى يتم التسديد.', 860, 485);
+      ctx.fillStyle = '#64748b'; ctx.font = '14px Tahoma, Arial';
+      ctx.fillText('جميع الحقوق محفوظة © 2026 — فكرة وتصميم: محمد سعيد سيف الحميدي', 860, 530);
+
+      const url = c.toDataURL('image/png');
+      const aTag = document.createElement('a');
+      aTag.href = url; aTag.download = `invoice_apt${a.apt}_${state.activeYear}_${m}.png`;
+      document.body.appendChild(aTag); aTag.click(); document.body.removeChild(aTag);
+      logMessage(a.apt, 'صورة فاتورة', `تم إنشاء وحفظ صورة الفاتورة لشهر ${MONTHS_AR[m]} ${state.activeYear}.`, url);
+      showToast('تم حفظ الفاتورة كصورة PNG وأرشفتها', 'success');
+    }
+
+    function buildInvoiceShareText(a, m = state.activeMonth) {
+      recalcApt(a);
+      return [
+        `الأخ / ${a.name} المحترم (شقة ${a.apt})`,
+        `فاتورة استهلاك المياه - *${MONTHS_AR[m]} ${state.activeYear}م*`,
+        `• العداد: ${a.meter}`,
+        `• السابقة: ${a.prev} | الحالية: ${a.curr} | الفارق: ${a.diff} وحدة`,
+        `• القيمة: ${fmtNum(a.amount)} ريال | الواصل: ${fmtNum(a.paid)} ريال`,
+        `• المتأخرات السابقة: ${fmtNum(a.prevArrears)} ريال`,
+        `• *إجمالي المتبقي المطلوب: ${fmtNum(a.totalRemaining)} ريال*`,
+        a.note ? `• ملاحظة: ${a.note}` : '',
+        `يرجى التسديد خلال ثلاثة أيام ليتم تسليمها لصاحب الوايت.`
+      ].filter(Boolean).join('\n');
+    }
+
+    function shareToChannel(a, channel) {
+      const text = buildInvoiceShareText(a);
+      const p = state.profiles[a.apt] || {};
+      const cc = (p.countryCode || '+967').replace(/[^\d]/g, '');
+      const cleanPhone = (num) => {
+        const d = (num || '').replace(/[^\d]/g, '');
+        if (!d) return '';
+        return d.startsWith(cc) ? d : (cc + d);
+      };
+      logMessage(a.apt, channel, text);
+      if (channel === 'WhatsApp') {
+        const ph = cleanPhone(p.whatsappPhone || p.smsPhone);
+        window.open(`https://wa.me/${ph}?text=${encodeURIComponent(text)}`, '_blank');
+      } else if (channel === 'Telegram') {
+        window.open(`https://t.me/share/url?url=${encodeURIComponent(' ')}&text=${encodeURIComponent(text)}`, '_blank');
+      } else if (channel === 'SMS') {
+        const ph = cleanPhone(p.smsPhone || p.whatsappPhone);
+        window.open(`sms:${ph ? '+'+ph : ''}?body=${encodeURIComponent(text)}`, '_blank');
+      } else if (channel === 'Messenger' && p.facebook) {
+        window.open(p.facebook, '_blank');
+        copyText(text);
+      } else {
+        copyText(text);
+      }
+      showToast(`تم تجهيز الإرسال عبر ${channel} وتوثيقه في المراسلات`, 'success');
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+      } else fallbackCopy(text);
+    }
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    function openOverdueModal() {
+      const md = currentMonthObj();
+      const overdue = md.apts.filter(a => { recalcApt(a); return a.totalRemaining > 0; });
+      const box = document.getElementById('overdueListContainer');
+      if (!overdue.length) {
+        box.innerHTML = `<div class="p-6 text-center text-sm text-emerald-700 font-bold bg-emerald-50 rounded-xl">رائع! لا يوجد متأخرون عن السداد في هذا الشهر.</div>`;
+      } else {
+        box.innerHTML = overdue.map(a => `
+          <div class="p-3 rounded-xl border border-rose-200 bg-rose-50/40 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div>
+              <div class="font-bold text-slate-900">شقة ${a.apt} — ${a.name}</div>
+              <div class="text-rose-700 font-extrabold">المطلوب: ${fmtNum(a.totalRemaining)} ريال</div>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button data-apt="${a.apt}" data-ch="WhatsApp" class="ov-send-btn px-2.5 py-1.5 rounded-lg bg-green-600 text-white font-bold">واتساب</button>
+              <button data-apt="${a.apt}" data-ch="Telegram" class="ov-send-btn px-2.5 py-1.5 rounded-lg bg-sky-500 text-white font-bold">تلجرام</button>
+              <button data-apt="${a.apt}" data-ch="SMS" class="ov-send-btn px-2.5 py-1.5 rounded-lg bg-amber-600 text-white font-bold">SMS</button>
+              <button data-apt="${a.apt}" data-ch="Messenger" class="ov-send-btn px-2.5 py-1.5 rounded-lg bg-blue-600 text-white font-bold">ماسنجر</button>
+            </div>
+          </div>`).join('');
+        box.querySelectorAll('.ov-send-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const a = md.apts.find(x => x.apt === Number(btn.dataset.apt));
+            if (a) shareToChannel(a, btn.dataset.ch);
+          });
+        });
+      }
+      const m = document.getElementById('overdueModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+
+    function openMediaReaderModal(aptNum = null) {
+      populateSelectors();
+      if (aptNum) document.getElementById('mrAptSelect').value = aptNum;
+      document.getElementById('mrCaptureDate').value = new Date().toISOString().slice(0,10);
+      const updateHint = () => {
+        const aNum = Number(document.getElementById('mrAptSelect').value);
+        const mNum = Number(document.getElementById('mrMonthSelect').value);
+        const a = currentYearObj()[String(mNum)]?.apts.find(x => x.apt === aNum);
+        document.getElementById('mrPrevReadingHint').textContent = a ? `القراءة السابقة: ${a.prev}` : '';
+      };
+      updateHint();
+      document.getElementById('mrAptSelect').onchange = updateHint;
+      document.getElementById('mrMonthSelect').onchange = updateHint;
+      mrCapturedDataUrl = '';
+      document.getElementById('mrVideoWrap').classList.add('hidden');
+      document.getElementById('mrPreviewWrap').classList.add('hidden');
+      document.getElementById('mrDetectedValue').value = '';
+      const m = document.getElementById('mediaReaderModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+
+    function renderMessages() {
+      const md = currentMonthObj();
+      const list = document.getElementById('msgTenantList');
+      list.innerHTML = md.apts.map(a => {
+        const cnt = (state.messages[String(a.apt)] || []).length;
+        const active = state.selectedMsgApt === a.apt;
+        return `<button data-apt="${a.apt}" class="msg-apt-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition ${active?'bg-sky-600 text-white':'bg-slate-50 text-slate-800 hover:bg-slate-100'}">
+          <span class="truncate">شقة ${a.apt} — ${a.name}</span>
+          <span class="px-1.5 py-0.5 rounded-full text-[10px] ${active?'bg-white/20':'bg-slate-200'} tabular-nums">${cnt}</span>
+        </button>`;
+      }).join('');
+      list.querySelectorAll('.msg-apt-btn').forEach(b => b.addEventListener('click', () => { state.selectedMsgApt = Number(b.dataset.apt); renderMessages(); }));
+
+      const curApt = md.apts.find(x => x.apt === state.selectedMsgApt) || md.apts[0];
+      if (!curApt) return;
+      document.getElementById('msgHeaderTitle').textContent = `مراسلات شقة ${curApt.apt} — ${curApt.name}`;
+      const p = state.profiles[curApt.apt] || {};
+      document.getElementById('msgHeaderSub').textContent = `عداد: ${curApt.meter} | هاتف: ${p.smsPhone||p.whatsappPhone||'غير مسجل'}`;
+      document.getElementById('msgQuickLinks').innerHTML = `
+        <button data-ch="WhatsApp" class="mq-btn px-2 py-1 rounded-lg bg-green-600 text-white text-[10px] font-bold">واتساب</button>
+        <button data-ch="Telegram" class="mq-btn px-2 py-1 rounded-lg bg-sky-500 text-white text-[10px] font-bold">تلجرام</button>
+        <button data-ch="SMS" class="mq-btn px-2 py-1 rounded-lg bg-amber-600 text-white text-[10px] font-bold">SMS</button>`;
+      document.querySelectorAll('.mq-btn').forEach(b => b.addEventListener('click', () => shareToChannel(curApt, b.dataset.ch)));
+
+      const thread = state.messages[String(curApt.apt)] || [];
+      const tc = document.getElementById('msgThreadContainer');
+      if (!thread.length) {
+        tc.innerHTML = `<div class="text-center text-xs text-slate-400 py-12">لا توجد مراسلات أو صور محفوظة لهذه الشقة بعد.</div>`;
+      } else {
+        tc.innerHTML = thread.map(item => `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
+            <div class="flex items-center justify-between text-[10px] text-slate-500">
+              <span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 font-bold">${item.channel}</span>
+              <div class="flex items-center gap-2"><span dir="ltr">${item.date}</span><button data-id="${item.id}" class="del-msg-btn text-rose-500 hover:underline">حذف</button></div>
+            </div>
+            ${item.text ? `<p class="whitespace-pre-wrap text-slate-800 leading-relaxed">${item.text}</p>` : ''}
+            ${item.image ? `<img src="${item.image}" data-cap="${item.channel} - ${item.date}" class="msg-img-thumb max-h-40 rounded-lg border cursor-pointer hover:opacity-90" />` : ''}
+          </div>`).join('');
+        tc.querySelectorAll('.del-msg-btn').forEach(b => b.addEventListener('click', () => {
+          state.messages[String(curApt.apt)] = thread.filter(x => String(x.id) !== b.dataset.id);
+          saveState(); renderMessages(); updateMsgBadge();
+        }));
+        tc.querySelectorAll('.msg-img-thumb').forEach(im => im.addEventListener('click', () => openLightbox(im.src, im.dataset.cap)));
+      }
+    }
+
+    function renderHistory() {
+      const aptNum = state.selectedHistoryApt;
+      const labels=[], diffSeries=[];
+      let tD=0, tA=0, tP=0, html='';
+      for (let i=1;i<=12;i++){
+        const a = currentYearObj()[String(i)]?.apts.find(x => x.apt === aptNum);
+        labels.push(MONTHS_AR[i]);
+        if (!a) { diffSeries.push(0); continue; }
+        recalcApt(a); diffSeries.push(a.diff); tD+=a.diff; tA+=a.amount; tP+=a.paid;
+        html += `<tr class="hover:bg-slate-50"><td class="p-3 font-bold">${MONTHS_AR[i]} ${state.activeYear}</td><td class="p-3 tabular-nums">${fmtNum(a.prev)}</td><td class="p-3 tabular-nums">${fmtNum(a.curr)}</td><td class="p-3 font-bold text-sky-700 tabular-nums">${fmtNum(a.diff)}</td><td class="p-3 tabular-nums">${fmtNum(a.unitPrice)}</td><td class="p-3 tabular-nums">${fmtNum(a.amount)}</td><td class="p-3 text-emerald-700 tabular-nums">${fmtNum(a.paid)}</td><td class="p-3 font-bold tabular-nums ${a.totalRemaining>0?'text-rose-600':'text-emerald-700'}">${fmtNum(a.totalRemaining)}</td><td class="p-3 text-slate-500">${a.note||'-'}</td></tr>`;
+      }
+      document.getElementById('historyTableBody').innerHTML = html;
+      document.getElementById('historySummaryBadges').innerHTML = `<span class="px-3 py-1 rounded-full bg-sky-50 text-sky-800 font-bold">الاستهلاك: ${fmtNum(tD)}</span><span class="px-3 py-1 rounded-full bg-indigo-50 text-indigo-800 font-bold">المطلوب: ${fmtNum(tA)}</span><span class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 font-bold">المسدّد: ${fmtNum(tP)}</span>`;
+      if (charts.aptHistory) charts.aptHistory.destroy();
+      charts.aptHistory = new Chart(document.getElementById('aptHistoryChart'), {
+        type: 'bar', data: { labels, datasets: [{ data: diffSeries, backgroundColor: '#0284c7', borderRadius: 6 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+      });
+    }
+
+    function renderSettings() {
+      const md = currentMonthObj();
+      document.getElementById('tenantsListContainer').innerHTML = md.apts.map(a => {
+        const p = state.profiles[a.apt] || {};
+        return `<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-slate-900 truncate">شقة ${a.apt} — ${a.name}</div>
+            <div class="text-[10px] text-slate-500 truncate">عداد: ${a.meter} ${p.floor?`| ${p.floor}`:''} ${p.smsPhone?`| ${p.countryCode||'+967'}${p.smsPhone}`:''}</div>
+          </div>
+          <button data-apt="${a.apt}" class="edit-apt-btn px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-[11px] font-semibold hover:bg-slate-100 shrink-0">تعديل</button>
+        </div>`;
+      }).join('');
+      document.querySelectorAll('.edit-apt-btn').forEach(b => b.addEventListener('click', () => openTenantModal(Number(b.dataset.apt))));
+    }
+
+    function openTenantModal(aptNum = null) {
+      editingAptOriginal = aptNum;
+      const md = currentMonthObj();
+      if (aptNum !== null) {
+        const a = md.apts.find(x => x.apt === aptNum);
+        const p = state.profiles[aptNum] || {};
+        document.getElementById('tenantModalTitle').textContent = `تعديل بيانات شقة ${aptNum}`;
+        document.getElementById('tmApt').value = a.apt; document.getElementById('tmApt').disabled = true;
+        document.getElementById('tmName').value = p.name || a.name;
+        document.getElementById('tmFloor').value = p.floor || '';
+        document.getElementById('tmMoveIn').value = p.moveInDate || '';
+        document.getElementById('tmMeter').value = p.meter || a.meter;
+        document.getElementById('tmCountryCode').value = p.countryCode || '+967';
+        document.getElementById('tmSms').value = p.smsPhone || '';
+        document.getElementById('tmWhatsapp').value = p.whatsappPhone || '';
+        document.getElementById('tmTelegram').value = p.telegram || '';
+        document.getElementById('tmFacebook').value = p.facebook || '';
+      } else {
+        const nextNum = md.apts.reduce((mx, x) => Math.max(mx, x.apt), 0) + 1;
+        document.getElementById('tenantModalTitle').textContent = 'إضافة شقة وساكن جديد';
+        document.getElementById('tmApt').value = nextNum; document.getElementById('tmApt').disabled = false;
+        ['tmName','tmFloor','tmMoveIn','tmMeter','tmSms','tmWhatsapp','tmTelegram','tmFacebook'].forEach(id => document.getElementById(id).value = '');
+        document.getElementById('tmCountryCode').value = '+967';
+      }
+      const m = document.getElementById('tenantModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+
+    function openFiscalModal() {
+      let yrU=0, yrA=0, yrP=0, yrT=0;
+      for (let i=1;i<=12;i++){ const t=getMonthTotals(i); yrU+=t.units; yrA+=t.amount; yrP+=t.paid; yrT+=t.tankers; }
+      const decRem = getMonthTotals(12).totalRem;
+      document.getElementById('fiscalSummaryBox').innerHTML = `
+        <div class="font-bold text-sm text-[#0f2942] mb-1">ملخص السنة المالية ${state.activeYear}م (${isYearLocked()?'مقفلة 🔒':'مفتوحة'})</div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>إجمالي الوحدات: <strong>${fmtNum(yrU)}</strong></div>
+          <div>إجمالي الوايتات: <strong>${fmtNum(yrT)}</strong></div>
+          <div>إجمالي الفواتير: <strong>${fmtNum(yrA)} ريال</strong></div>
+          <div>إجمالي المحصّل: <strong class="text-emerald-700">${fmtNum(yrP)} ريال</strong></div>
+          <div class="col-span-2 text-rose-700">الرصيد المرحّل من ديسمبر: <strong>${fmtNum(decRem)} ريال</strong></div>
+        </div>`;
+      document.getElementById('annualCloseModeSelect').value = state.annualCloseMode || 'manual';
+      document.getElementById('toggleYearLockBtn').innerHTML = isYearLocked()
+        ? `<i data-lucide="unlock" class="w-4 h-4"></i><span>فك قفل السنة المالية ${state.activeYear}م</span>`
+        : `<i data-lucide="lock" class="w-4 h-4"></i><span>إقفال السنة المالية ${state.activeYear}م</span>`;
+      const m = document.getElementById('fiscalModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function readFileAsDataUrl(file, cb) {
+      const r = new FileReader();
+      r.onload = () => cb(r.result);
+      r.readAsDataURL(file);
+    }
+
+    function renderAll() {
+      applyBranding();
+      renderAuth();
+      populateSelectors();
+      if (state.activeTab === 'dashboard') renderDashboard();
+      if (state.activeTab === 'readings') renderReadings();
+      if (state.activeTab === 'tankers') renderTankers();
+      if (state.activeTab === 'reports') renderReports();
+      if (state.activeTab === 'messages') renderMessages();
+      if (state.activeTab === 'history') renderHistory();
+      if (state.activeTab === 'settings') renderSettings();
+      lucide.createIcons();
+    }
+
+    function initEvents() {
+      // Auth
+      document.getElementById('authTabLogin').addEventListener('click', () => {
+        document.getElementById('loginFormWrap').classList.remove('hidden');
+        document.getElementById('signupFormWrap').classList.add('hidden');
+        document.getElementById('authTabLogin').className = 'py-2 rounded-lg bg-white text-sky-700 shadow-sm';
+        document.getElementById('authTabSignup').className = 'py-2 rounded-lg text-slate-600';
+      });
+      document.getElementById('authTabSignup').addEventListener('click', () => {
+        document.getElementById('signupFormWrap').classList.remove('hidden');
+        document.getElementById('loginFormWrap').classList.add('hidden');
+        document.getElementById('authTabSignup').className = 'py-2 rounded-lg bg-white text-sky-700 shadow-sm';
+        document.getElementById('authTabLogin').className = 'py-2 rounded-lg text-slate-600';
+      });
+      document.getElementById('doSignupBtn').addEventListener('click', () => {
+        const name = document.getElementById('signupName').value.trim();
+        const email = document.getElementById('signupEmail').value.trim();
+        const phone = document.getElementById('signupPhone').value.trim();
+        const pass = document.getElementById('signupPassword').value;
+        if (!name || (!email && !phone) || pass.length < 4) return showToast('يرجى إدخال الاسم والبريد/الهاتف وكلمة مرور (4 أحرف+)', 'error');
+        const users = getAuthUsers();
+        users.push({ name, email, phone, pass });
+        currentUser = { name, identifier: email || phone, provider: 'local' };
+        saveAuth(users, currentUser);
+        showToast('تم إنشاء الحساب وتسجيل الدخول بنجاح', 'success');
+        renderAll();
+      });
+      document.getElementById('doLoginBtn').addEventListener('click', () => {
+        const idf = document.getElementById('loginIdentifier').value.trim();
+        const pass = document.getElementById('loginPassword').value;
+        if (!idf || !pass) return showToast('يرجى إدخال بيانات الدخول', 'error');
+        const users = getAuthUsers();
+        const found = users.find(u => (u.email === idf || u.phone === idf) && u.pass === pass);
+        if (users.length > 0 && !found) return showToast('بيانات الدخول غير صحيحة', 'error');
+        currentUser = found ? { name: found.name, identifier: idf } : { name: idf, identifier: idf };
+        saveAuth(users, currentUser);
+        showToast(`مرحباً ${currentUser.name}`, 'success');
+        renderAll();
+      });
+      document.querySelectorAll('.social-auth-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const prov = btn.dataset.provider;
+          currentUser = { name: `حساب ${prov}`, identifier: `${prov.toLowerCase()}@local`, provider: prov };
+          saveAuth(getAuthUsers(), currentUser);
+          showToast(`تم تسجيل الدخول بواسطة ${prov}`, 'success');
+          renderAll();
+        });
+      });
+      document.getElementById('logoutBtn').addEventListener('click', () => {
+        currentUser = null; saveAuth(getAuthUsers(), null); renderAuth();
+      });
+
+      // Nav & Header
+      document.querySelectorAll('#desktopNav .nav-item, .mobile-nav-item').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+      document.querySelectorAll('.goto-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.goto)));
+      document.getElementById('yearSelect').addEventListener('change', e => { state.activeYear = Number(e.target.value); saveState(); renderAll(); });
+      document.getElementById('monthSelect').addEventListener('change', e => { state.activeMonth = Number(e.target.value); saveState(); renderAll(); });
+      document.getElementById('openOverdueBtn').addEventListener('click', openOverdueModal);
+      document.getElementById('closeOverdueModal').addEventListener('click', () => document.getElementById('overdueModal').classList.add('hidden'));
+      document.getElementById('openFiscalModalBtn').addEventListener('click', openFiscalModal);
+      document.getElementById('closeFiscalModal').addEventListener('click', () => document.getElementById('fiscalModal').classList.add('hidden'));
+      document.getElementById('openMediaReaderBtn').addEventListener('click', () => openMediaReaderModal());
+      document.getElementById('closeMediaReaderBtn').addEventListener('click', () => document.getElementById('mediaReaderModal').classList.add('hidden'));
+      document.getElementById('cancelMediaReaderBtn').addEventListener('click', () => document.getElementById('mediaReaderModal').classList.add('hidden'));
+      document.getElementById('closeLightboxBtn').addEventListener('click', () => document.getElementById('lightboxModal').classList.add('hidden'));
+
+      // Fiscal Year Actions
+      document.getElementById('annualCloseModeSelect').addEventListener('change', e => { state.annualCloseMode = e.target.value; saveState(); });
+      document.getElementById('toggleYearLockBtn').addEventListener('click', () => {
+        const y = String(state.activeYear);
+        state.lockedYears[y] = !state.lockedYears[y];
+        saveState();
+        document.getElementById('fiscalModal').classList.add('hidden');
+        showToast(state.lockedYears[y] ? `تم إقفال السنة المالية ${y}م` : `تم فك قفل السنة المالية ${y}م`, 'success');
+        renderAll();
+      });
+      document.getElementById('openNextFiscalYearBtn').addEventListener('click', () => {
+        const nextY = state.activeYear + 1;
+        const nextKey = String(nextY);
+        if (state.years[nextKey]) {
+          state.activeYear = nextY; state.activeMonth = 1;
+          document.getElementById('fiscalModal').classList.add('hidden');
+          renderAll(); return;
+        }
+        const dec = currentYearObj()['12'];
+        const newYearObj = {};
+        for (let m=1;m<=12;m++) {
+          newYearObj[String(m)] = {
+            month: m, monthName: MONTHS_AR[m], year: nextY, tankers: 0, tankerUnits: 0, tankerCost: 0,
+            apts: dec.apts.map(a => {
+              recalcApt(a);
+              return {
+                apt: a.apt, name: a.name, meter: a.meter, unitPrice: a.unitPrice || 1000,
+                prev: a.curr, curr: a.curr, diff: 0, amount: 0, paid: 0, remaining: 0,
+                prevArrears: m === 1 ? a.totalRemaining : 0,
+                totalRemaining: m === 1 ? a.totalRemaining : 0, note: ''
+              };
+            })
+          };
+        }
+        if (state.annualCloseMode === 'auto') state.lockedYears[String(state.activeYear)] = true;
+        state.years[nextKey] = newYearObj;
+        state.activeYear = nextY; state.activeMonth = 1;
+        saveState();
+        document.getElementById('fiscalModal').classList.add('hidden');
+        showToast(`تم فتح السنة المالية ${nextY}م وترحيل الأرصدة!`, 'success');
+        renderAll();
+      });
+
+      // Readings toolbar
+      document.getElementById('searchTenant').addEventListener('input', renderReadings);
+      document.getElementById('statusFilter').addEventListener('change', renderReadings);
+      document.getElementById('autoCarryToggle').addEventListener('change', e => { state.autoCarry = e.target.checked; saveState(); showToast(state.autoCarry ? 'تم تفعيل الترحيل التلقائي' : 'تم تفعيل الترحيل اليدوي'); });
+      document.getElementById('applyPriceAllBtn').addEventListener('click', () => {
+        if (isYearLocked()) return showToast('السنة المالية مقفلة', 'error');
+        const p = Number(document.getElementById('globalUnitPrice').value) || 0;
+        currentMonthObj().apts.forEach(a => { a.unitPrice = p; recalcApt(a); });
+        cascadeCarryForward(state.activeMonth); saveState(); renderAll(); showToast('تم تطبيق سعر الوحدة للكل', 'success');
+      });
+      document.getElementById('applyNoteAllBtn').addEventListener('click', () => {
+        const n = document.getElementById('globalMonthNote').value.trim();
+        currentMonthObj().apts.forEach(a => a.note = n);
+        saveState(); renderAll(); showToast('تم تطبيق الملاحظة', 'success');
+      });
+      document.getElementById('carryPrevReadingsBtn').addEventListener('click', () => {
+        if (state.activeMonth <= 1) return showToast('لا يوجد شهر سابق لشهر يناير', 'error');
+        const pm = currentYearObj()[String(state.activeMonth - 1)], cm = currentMonthObj();
+        cm.apts.forEach(a => {
+          const pa = pm.apts.find(x => x.apt === a.apt);
+          if (pa) { recalcApt(pa); a.prev = pa.curr; a.prevArrears = pa.totalRemaining; recalcApt(a); }
+        });
+        saveState(); renderAll(); showToast('تم الترحيل اليدوي من الشهر السابق بنجاح', 'success');
+      });
+      document.getElementById('markAllPaidBtn').addEventListener('click', () => {
+        if (isYearLocked()) return showToast('السنة مقفلة', 'error');
+        askConfirm('تسديد كافة الفواتير', 'هل تريد تسجيل سداد كامل لجميع شقق هذا الشهر؟', () => {
+          currentMonthObj().apts.forEach(a => { recalcApt(a); a.paid = Math.max(0, a.amount + a.prevArrears); recalcApt(a); });
+          cascadeCarryForward(state.activeMonth); saveState(); renderAll(); showToast('تم تسديد الكل', 'success');
+        });
+      });
+
+      // Tankers
+      document.getElementById('unitsPerTanker').addEventListener('change', e => {
+        state.unitsPerTanker = Math.max(1, Number(e.target.value) || 6); saveState(); renderTankers();
+      });
+
+      // Reports & Share
+      document.getElementById('repScope').addEventListener('change', renderReports);
+      document.getElementById('repAptSelect').addEventListener('change', renderReports);
+      document.getElementById('repOrientation').addEventListener('change', e => { state.branding.orientation = e.target.value; saveState(); applyBranding(); });
+      document.getElementById('repFitPage').addEventListener('change', e => { state.branding.fitPage = e.target.checked; saveState(); renderReports(); });
+      document.getElementById('expPdfPrintBtn').addEventListener('click', () => {
+        const apts = getReportTargetApts();
+        document.getElementById('printArea').innerHTML = apts.map(a => buildInvoiceHtml(state.activeMonth, a)).join('');
+        lucide.createIcons(); window.print();
+      });
+      document.getElementById('expExcelBtn').addEventListener('click', () => exportWordOrExcel('excel'));
+      document.getElementById('expWordBtn').addEventListener('click', () => exportWordOrExcel('word'));
+      document.getElementById('expImageBtn').addEventListener('click', exportInvoiceAsImage);
+      document.getElementById('shareGenericBtn').addEventListener('click', () => {
+        const apts = getReportTargetApts();
+        if (!apts.length) return;
+        const txt = apts.map(a => buildInvoiceShareText(a)).join('\n\n---\n\n');
+        if (navigator.share) navigator.share({ title: 'فواتير المياه', text: txt }).catch(() => copyText(txt));
+        else { copyText(txt); showToast('تم نسخ نص التقرير للمشاركة', 'success'); }
+      });
+      document.getElementById('shareWaBtn').addEventListener('click', () => { const a = getReportTargetApts()[0]; if (a) shareToChannel(a, 'WhatsApp'); });
+      document.getElementById('shareTgBtn').addEventListener('click', () => { const a = getReportTargetApts()[0]; if (a) shareToChannel(a, 'Telegram'); });
+      document.getElementById('shareSmsBtn').addEventListener('click', () => { const a = getReportTargetApts()[0]; if (a) shareToChannel(a, 'SMS'); });
+
+      // Media Reader (Image / Video)
+      document.getElementById('mrImageInput').addEventListener('change', e => {
+        const file = e.target.files[0]; if (!file) return;
+        document.getElementById('mrVideoWrap').classList.add('hidden');
+        readFileAsDataUrl(file, dataUrl => {
+          const img = new Image();
+          img.onload = () => {
+            const c = document.getElementById('mrCanvas');
+            c.width = img.width; c.height = img.height;
+            c.getContext('2d').drawImage(img, 0, 0);
+            mrCapturedDataUrl = c.toDataURL('image/jpeg', 0.78);
+            document.getElementById('mrPreviewWrap').classList.remove('hidden');
+          };
+          img.src = dataUrl;
+        });
+      });
+      document.getElementById('mrVideoInput').addEventListener('change', e => {
+        const file = e.target.files[0]; if (!file) return;
+        const url = URL.createObjectURL(file);
+        document.getElementById('mrVideoPlayer').src = url;
+        document.getElementById('mrVideoWrap').classList.remove('hidden');
+      });
+      document.getElementById('mrCaptureFrameBtn').addEventListener('click', () => {
+        const v = document.getElementById('mrVideoPlayer');
+        if (!v.videoWidth) return showToast('شغّل الفيديو أولاً ثم أوقفه عند العداد', 'error');
+        const c = document.getElementById('mrCanvas');
+        c.width = v.videoWidth; c.height = v.videoHeight;
+        c.getContext('2d').drawImage(v, 0, 0);
+        mrCapturedDataUrl = c.toDataURL('image/jpeg', 0.75);
+        document.getElementById('mrPreviewWrap').classList.remove('hidden');
+        showToast('تم التقاط إطار العداد من الفيديو!', 'success');
+      });
+      document.getElementById('applyMeterReadingBtn').addEventListener('click', () => {
+        const aptNum = Number(document.getElementById('mrAptSelect').value);
+        const mNum = Number(document.getElementById('mrMonthSelect').value);
+        const val = Number(document.getElementById('mrDetectedValue').value);
+        const cDate = document.getElementById('mrCaptureDate').value;
+        const note = document.getElementById('mrNoteInput').value.trim();
+        if (isNaN(val) || document.getElementById('mrDetectedValue').value === '') return showToast('أدخل رقم القراءة الظاهر على العداد', 'error');
+        const a = currentYearObj()[String(mNum)]?.apts.find(x => x.apt === aptNum);
+        if (!a) return;
+        a.curr = val; recalcApt(a);
+        if (note) a.note = note;
+        cascadeCarryForward(mNum);
+        logMessage(aptNum, 'قراءة عداد (صورة/فيديو)', `تم ترحيل قراءة العداد لشهر ${MONTHS_AR[mNum]} ${state.activeYear}: ${val} (تاريخ التصوير: ${cDate}). ${note}`, mrCapturedDataUrl);
+        document.getElementById('mediaReaderModal').classList.add('hidden');
+        showToast(`تم ترحيل القراءة (${val}) لشقة ${aptNum} وحفظ الصورة!`, 'success');
+        renderAll();
+      });
+
+      // Messages Archive
+      document.getElementById('msgImageInput').addEventListener('change', e => {
+        const file = e.target.files[0]; if (!file) return;
+        readFileAsDataUrl(file, url => {
+          pendingMsgImage = url;
+          document.getElementById('msgAttachedThumb').src = url;
+          document.getElementById('msgAttachedPreview').classList.remove('hidden');
+        });
+      });
+      document.getElementById('removeMsgAttachBtn').addEventListener('click', () => {
+        pendingMsgImage = ''; document.getElementById('msgAttachedPreview').classList.add('hidden');
+      });
+      document.getElementById('msgSendBtn').addEventListener('click', () => {
+        const txt = document.getElementById('msgTextInput').value.trim();
+        if (!txt && !pendingMsgImage) return;
+        logMessage(state.selectedMsgApt, 'ملاحظة / محادثة داخلية', txt, pendingMsgImage);
+        document.getElementById('msgTextInput').value = '';
+        pendingMsgImage = ''; document.getElementById('msgAttachedPreview').classList.add('hidden');
+        renderMessages();
+        showToast('تم حفظ المراسلة في الأرشيف', 'success');
+      });
+
+      // History
+      document.getElementById('historyAptSelect').addEventListener('change', e => { state.selectedHistoryApt = Number(e.target.value); renderHistory(); });
+
+      // Settings: branding uploads
+      document.getElementById('uploadLogoInput').addEventListener('change', e => { const f=e.target.files[0]; if (f) readFileAsDataUrl(f, u => { state.branding.logo=u; saveState(); applyBranding(); lucide.createIcons(); showToast('تم تحديث شعار التطبيق','success'); }); });
+      document.getElementById('clearLogoBtn').addEventListener('click', () => { state.branding.logo=''; saveState(); applyBranding(); lucide.createIcons(); });
+      document.getElementById('uploadHeaderInput').addEventListener('change', e => { const f=e.target.files[0]; if (f) readFileAsDataUrl(f, u => { state.branding.headerImage=u; saveState(); applyBranding(); showToast('تم إضافة صورة ترويسة الفواتير','success'); }); });
+      document.getElementById('clearHeaderBtn').addEventListener('click', () => { state.branding.headerImage=''; saveState(); applyBranding(); });
+      document.getElementById('uploadBgInput').addEventListener('change', e => { const f=e.target.files[0]; if (f) readFileAsDataUrl(f, u => { state.branding.bg=u; saveState(); applyBranding(); showToast('تم تغيير خلفية التطبيق','success'); }); });
+      document.getElementById('clearBgBtn').addEventListener('click', () => { state.branding.bg='#f1f5f9'; saveState(); applyBranding(); });
+      document.querySelectorAll('.bg-preset-btn').forEach(b => b.addEventListener('click', () => { state.branding.bg=b.dataset.bg; saveState(); applyBranding(); }));
+      document.getElementById('settingsCarryMode').addEventListener('change', e => { state.autoCarry = e.target.value === 'auto'; saveState(); populateSelectors(); });
+      document.getElementById('settingsCloseMode').addEventListener('change', e => { state.annualCloseMode = e.target.value; saveState(); });
+
+      // Tenant Modal
+      document.getElementById('addAptBtn').addEventListener('click', () => openTenantModal(null));
+      document.getElementById('closeTenantModal').addEventListener('click', () => document.getElementById('tenantModal').classList.add('hidden'));
+      document.getElementById('cancelTenantBtn').addEventListener('click', () => document.getElementById('tenantModal').classList.add('hidden'));
+      document.getElementById('saveTenantBtn').addEventListener('click', () => {
+        const aptNum = Number(document.getElementById('tmApt').value);
+        const name = document.getElementById('tmName').value.trim();
+        const meter = document.getElementById('tmMeter').value.trim() || '-';
+        if (!aptNum || !name) return showToast('يرجى إدخال رقم الشقة والاسم', 'error');
+        state.profiles[aptNum] = {
+          apt: aptNum, name,
+          floor: document.getElementById('tmFloor').value.trim(),
+          moveInDate: document.getElementById('tmMoveIn').value,
+          meter,
+          countryCode: document.getElementById('tmCountryCode').value.trim() || '+967',
+          smsPhone: document.getElementById('tmSms').value.trim(),
+          whatsappPhone: document.getElementById('tmWhatsapp').value.trim(),
+          telegram: document.getElementById('tmTelegram').value.trim(),
+          facebook: document.getElementById('tmFacebook').value.trim()
+        };
+        Object.values(state.years).forEach(yo => {
+          for (let m=1;m<=12;m++) {
+            const ex = yo[String(m)].apts.find(x => x.apt === aptNum);
+            if (ex) { ex.name = name; ex.meter = meter; }
+            else if (editingAptOriginal === null) {
+              yo[String(m)].apts.push({ apt: aptNum, name, meter, unitPrice: 1000, prev: 0, curr: 0, diff: 0, amount: 0, paid: 0, remaining: 0, prevArrears: 0, totalRemaining: 0, note: '' });
+            }
+          }
+        });
+        document.getElementById('tenantModal').classList.add('hidden');
+        saveState(); renderAll(); showToast('تم حفظ بيانات الساكن بنجاح', 'success');
+      });
+
+      // Backup & Reset
+      document.getElementById('exportJsonBtn').addEventListener('click', () => {
+        downloadBlob('water_billing_full_backup.json', new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
+        showToast('تم تنزيل النسخة الاحتياطية', 'success');
+      });
+      document.getElementById('importJsonInput').addEventListener('change', e => {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+          try {
+            const parsed = JSON.parse(r.result);
+            if (!parsed.years) throw new Error();
+            state = Object.assign(state, parsed); saveState(); renderAll(); showToast('تمت استعادة النسخة الاحتياطية', 'success');
+          } catch (err) { showToast('ملف غير صالح', 'error'); }
+        };
+        r.readAsText(f); e.target.value = '';
+      });
+      document.getElementById('resetDataBtn').addEventListener('click', () => {
+        askConfirm('استعادة البيانات الأصلية', 'هل أنت متأكد من مسح التعديلات وإعادة تحميل ملف الإكسل الأصلي؟', () => {
+          const y2026 = deepClone(INITIAL_EXCEL_DATA);
+          buildDecemberFromNovember(y2026);
+          state.years = { '2026': y2026 };
+          state.activeYear = 2026; state.activeMonth = 11; state.lockedYears = {};
+          state.profiles = {}; initDefaultProfiles(y2026);
+          saveState(); renderAll(); showToast('تمت استعادة البيانات الأصلية', 'success');
+        });
+      });
+    }
+
+    loadState();
+    initEvents();
+    renderAll();
+  </script>
+</body>
+</html>
